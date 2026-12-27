@@ -6,6 +6,7 @@ Free instruments and effects from [Dawn Cairn Studio](https://dawncairn.studio/p
 |---|---|---|
 | [Skein](skein/) | An instrument. Bowed, struck and plucked strings, with twelve more ringing behind them. | [0.3.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/skein-v0.3.0) |
 | [Skein Resonator](skein/) | An effect. Play into it and a harp in your key rings behind you. | [0.3.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/skein-resonator-v0.3.0) |
+| [Footboard](footboard/) | An instrument. Boots, brushes, boxes and tins, kept in time by a swinging pendulum. | [0.2.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/footboard-v0.2.0) |
 
 These are early versions for Apple Silicon Macs on macOS 13 or later, as VST3, AU and standalone apps. There is no Windows or Intel build yet.
 
@@ -22,7 +23,7 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ```
 
-Add `-DINSTALL_AFTER_BUILD=ON` to copy the plugins into `~/Library/Audio/Plug-Ins`. `scripts/package.sh dist` builds and zips the downloads.
+Add `-DINSTALL_AFTER_BUILD=ON` to copy the plugins into `~/Library/Audio/Plug-Ins`. `scripts/package.sh dist footboard` builds and zips one plugin for download.
 
 Each plugin has its own releases, tagged with its name and version, such as `skein-v0.3.0`.
 

@@ -18,3 +18,4 @@ FetchContent_Declare(JUCE
 FetchContent_MakeAvailable(JUCE)
 
 add_subdirectory(skein)
+add_subdirectory(footboard)

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Build, sign, check and zip every plugin for download. Publishes and installs nothing.
-#   scripts/package.sh <new output folder>
+# Build, sign, check and zip plugins for download. Publishes and installs nothing.
+#   scripts/package.sh <new output folder> [plugin file name ...]
+# Name the plugins being released, such as footboard. With none named, all are packaged.
 # JUCE_DIR   use an existing JUCE checkout instead of fetching the pinned one
 # BUILD_DIR  build folder (default: build)
 # SIGN_ID    a "Developer ID Application: ..." identity. Without it, bundles are signed ad hoc.
@@ -8,6 +9,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out="${1:?Give a new output folder}"
 [ ! -e "$out" ] || { echo "$out already exists. Choose a new folder." >&2; exit 1; }
+shift
+wanted=" $* "
 sign="${SIGN_ID:--}"
 build="${BUILD_DIR:-build}"
 
@@ -39,6 +42,7 @@ notices() { # licence texts for the code compiled into each plugin
 }
 
 package() { # source folder, CMake target, product name, file name
+  [[ "$wanted" =~ ^\ *$ || "$wanted" == *" $4 "* ]] || return 0
   local built="$build/$1/$2_artefacts/Release" name="$3" version bundle got
   version=$(sed -n 's/^project([A-Za-z]* VERSION \([0-9.]*\).*/\1/p' "$1/CMakeLists.txt")
   local folder="$out/$name $version" zip="$4-$version-macos-arm64.zip"
@@ -66,4 +70,6 @@ package() { # source folder, CMake target, product name, file name
 
 package skein Skein "Skein" skein
 package skein SkeinResonator "Skein Resonator" skein-resonator
+package footboard Footboard "Footboard" footboard
+[ -f "$out/SHA256SUMS" ] || { echo "No plugin matched:$wanted" >&2; exit 1; }
 cat "$out/SHA256SUMS"
