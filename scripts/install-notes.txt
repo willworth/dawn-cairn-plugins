@@ -1,0 +1,23 @@
+@NAME@ @VERSION@
+Apple Silicon Mac (M1 or later), macOS 13 or later.
+
+1. Quit your music software.
+2. In Finder choose Go > Go to Folder, paste each path and drop the file in.
+     ~/Library/Audio/Plug-Ins/VST3         @NAME@.vst3        (Ableton Live, Reaper, Cubase)
+     ~/Library/Audio/Plug-Ins/Components   @NAME@.component   (Logic, GarageBand, LUNA)
+   You only need the one your software uses.
+   @NAME@.app runs on its own. Put it in Applications.
+3. This build is not notarised by Apple, so macOS will block it at first.
+   Open Terminal and paste the lines for whatever you installed. Each one
+   removes the "downloaded from the internet" mark from that file only.
+
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"@NAME@.vst3"
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"@NAME@.component"
+     xattr -dr com.apple.quarantine /Applications/"@NAME@.app"
+
+4. Open your music software and rescan plugins.
+
+To remove it, delete the same files.
+
+Free software under the GNU AGPL v3, with no warranty. See LICENSE.txt.
+Source code: https://github.com/willworth/dawn-cairn-plugins
