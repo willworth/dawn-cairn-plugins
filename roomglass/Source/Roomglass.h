@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Glass.h"
+#include "RoomglassTank.h"
 
 namespace roomglass {
 
@@ -12,7 +13,7 @@ public:
     static constexpr auto name = "Roomglass";
     static constexpr bool instrument = false;
     static constexpr bool audioOnly = true;
-    static constexpr double tail = 12;
+    static constexpr double tail = 22;
     enum Parameter : size_t { kind, width, depth, sourceX, sourceY, micX, micY, spread,
                               north, east, south, west, decay, predelay, lowCut, highCut,
                               direct, early, late, listen, output, learn, count };
@@ -55,17 +56,17 @@ public:
     // Decay, Pre-delay ms, Low cut Hz, High cut Hz, Direct, Early and Late dB, Listen, Output dB, Learn.
     static constexpr std::array<Patch, 12> presets {{
         {"Start Here", "Drag the microphones away from the source and hear the room take over.",
-         {room, 6, 8, .5f, .7f, .5f, .35f, .4f, plaster, plaster, plaster, plaster, 1, 0, 20, 20000, 0, 0, 0, all, 0, 1}},
+         {room, 6, 8, .41f, .7f, .44f, .61f, .4f, plaster, plaster, plaster, plaster, 1, 0, 20, 20000, 0, 0, 0, all, 0, 1}},
         {"Wooden Booth", "Small and dry. Listen to Early alone: the walls arrive almost with the voice.",
-         {room, 3, 3.5f, .5f, .6f, .5f, .35f, .25f, cedar, cedar, cedar, cedar, 1, 0, 20, 20000, 0, 0, 0, all, 0, 1}},
+         {room, 3, 3.5f, .5f, .6f, .5f, .35f, .25f, cedar, cedar, cedar, cedar, .62f, 0, 20, 20000, 0, -6, -13, all, 0, 1}},
         {"Stone Stairwell", "Hard walls and a long ring. Press Abbey Road to keep the mud out.",
-         {room, 3, 12, .5f, .85f, .5f, .2f, .3f, stone, stone, stone, stone, 1, 0, 20, 20000, 0, 0, 0, all, 0, 1}},
+         {room, 3, 12, .5f, .85f, .5f, .2f, .3f, stone, stone, stone, stone, 1, 0, 20, 20000, 0, -10, -23, all, 0, 1}},
         {"Velvet Parlour", "Soft walls take the top off the tail first. Watch the decay graph.",
-         {room, 5, 6, .4f, .7f, .55f, .3f, .4f, velvet, cedar, velvet, cedar, 1, 0, 20, 20000, 0, 0, 0, all, 0, 1}},
+         {room, 5, 6, .4f, .7f, .55f, .3f, .4f, velvet, cedar, velvet, cedar, 1, 0, 20, 20000, 0, -6, -10, all, 0, 1}},
         {"One Hard Wall", "Three soft walls and one of stone. Listen to Early and move the microphones.",
-         {room, 6, 6, .5f, .6f, .5f, .3f, .4f, stone, velvet, velvet, velvet, 1, 0, 20, 20000, 0, 0, 0, all, 0, 1}},
+         {room, 6, 6, .5f, .6f, .5f, .3f, .4f, stone, velvet, velvet, velvet, 1, 0, 20, 20000, 0, -3, -9, all, 0, 1}},
         {"Behind the Singer", "Hardly any tail, only first bounces, to put a dry take in a place.",
-         {room, 5, 7, .5f, .65f, .5f, .4f, .5f, cedar, plaster, cedar, plaster, .6f, 0, 20, 20000, 0, 3, -18, all, 0, 1}},
+         {room, 5, 7, .5f, .65f, .5f, .4f, .5f, cedar, plaster, cedar, plaster, .6f, 0, 20, 20000, 0, -6, -25, all, 0, 1}},
         {"Vocal Plate", "A plate that only hears the middle of the voice. This is the Abbey Road trick.",
          {plate, 2, 2, .3f, .5f, .7f, .5f, .6f, plaster, plaster, plaster, plaster, 1, 40, 600, 10000, 0, -40, -8, all, 0, 1}},
         {"Bright Plate", "Short and shiny, for a snare or a strummed guitar.",
@@ -75,9 +76,9 @@ public:
         {"Surf Tank", "A long, loose spring, turned up.",
          {spring, 4, 2, .2f, .5f, .8f, .5f, .4f, plaster, plaster, plaster, plaster, 1.6f, 0, 150, 5000, 0, -40, -3, all, 0, 1}},
         {"Chamber Hall", "A big room builds slowly. Listen to Late alone and hear how long it takes to arrive.",
-         {hall, 18, 28, .5f, .8f, .5f, .35f, .5f, plaster, plaster, cedar, plaster, 1, 20, 80, 20000, 0, 0, 0, all, 0, 1}},
+         {hall, 18, 28, .5f, .8f, .5f, .35f, .5f, plaster, plaster, cedar, plaster, 1, 20, 80, 20000, 0, -10, -19, all, 0, 1}},
         {"Cathedral", "Stone, and a long way to the walls. Turn Late down before it buries the song.",
-         {hall, 24, 40, .5f, .85f, .5f, .3f, .6f, stone, stone, stone, stone, 1, 30, 100, 20000, 0, 0, -6, all, 0, 1}}
+         {hall, 24, 40, .5f, .85f, .5f, .3f, .6f, stone, stone, stone, stone, 1, 30, 100, 20000, 0, -9, -15, all, 0, 1}}
     }};
 
     // The blueprint. The engine builds its delays and filters from this and the panel
@@ -93,6 +94,7 @@ public:
         float ms = 0;                // arrival after the direct sound at the middle of the pair, before Pre-delay
         float left = 0, right = 0;   // gain at each microphone at 1 kHz, with the direct sound at 1
         float cutoff = 20000;        // where the materials it struck have taken 3 dB off the top, Hz
+        float leftMs = 0, rightMs = 0; // excess travel to each capsule, before Pre-delay
     };
     struct Plan {
         bool walls = true;           // false for Plate and Spring: no room, so no early reflections
@@ -106,6 +108,7 @@ public:
         float lateMs = 0;            // when the tail begins after the direct sound, before Pre-delay
         float lateGain = 0;          // level of the tail with the direct sound at 1
         std::array<float, bands> rt60 {}; // seconds for each band to fall 60 dB, with Decay applied
+        float pickupMs = 0, skewMs = 0; // device pickup spacing and stereo offset
     };
     static Plan plan(const Settings&) noexcept;
 
@@ -125,8 +128,38 @@ public:
     void publish() noexcept {}
 
 private:
+    struct Tap {
+        size_t l = 0, r = 0;
+        float pole = 0, left = 0, right = 0;
+    };
+    struct Scene {
+        Settings settings {};
+        std::array<Tap, maxBounces> taps {};
+        detail::Network network {};
+        size_t delay = 0;
+        detail::Pole hp {}, lp {};
+        float highPass = 0, lowPass = 0;
+        void build(const Settings&, float rate) noexcept;
+    };
+    std::array<Scene, 2> scene {};
+    std::array<detail::Tank, 2> tanks {};
+    size_t current = 0, tank = 0, clock = 0, mask = 0;
+    std::vector<dawn::Frame> history;
+    std::array<dawn::Frame, maxBounces> reflection {};
+    std::array<detail::Filter, 2> hp {}, lp {};
+    std::array<detail::Pole, bands> meterPole {};
+    std::array<std::array<detail::Filter, 4>, bands> meterFilter {};
+    detail::Octaves power {}, envelope {};
+    dawn::Values<3> peaks {};
     dawn::Smoother<count> params;
-    float rate = 48000;
+    dawn::Values<7> mix {}, target {};
+    float rate = 48000, mixStep = 0;
+    int hop = 0, column = 0, change = 0, span = 0;
+    bool pending = false, mixing = false;
+
+    void transition() noexcept;
+    void measure(dawn::Frame lateSound) noexcept;
+    dawn::Frame read(size_t delay) const noexcept;
 };
 
 } // namespace roomglass

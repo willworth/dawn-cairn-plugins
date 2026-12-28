@@ -49,9 +49,9 @@ public:
         {"Start Here", "Pull Threshold down until the curtain moves, then switch Listen to Delta.",
          {vca, -18, 4, 10, 120, 6, 20, 0, 1, output, 1, 1}},
         {"Steady Voice", "Slow, kind levelling for a sung line. Aim for 3 to 6 dB on the loud words.",
-         {opto, -24, 4, 10, 400, 12, 80, 3, 1, output, 1, 1}},
+         {opto, -17, 3, 10, 400, 12, 80, 3, 1, output, 1, 1}},
         {"Pinned Voice", "Fast and firm. Listen between the phrases for breath rushing up.",
-         {fet, -20, 8, .8f, 90, 3, 100, 4, 1, output, 1, 1}},
+         {fet, -18, 8, .8f, 60, 3, 100, 4, 1, output, 1, 1}},
         {"Pick, Kept", "A slow attack lets the pick through and holds the body of the note.",
          {vca, -22, 3, 30, 150, 6, 60, 2, 1, output, 1, 1}},
         {"Pick, Shaved", "The same settings with a fast attack. Flip between the two and hear the snap go.",
@@ -61,11 +61,11 @@ public:
         {"Room Smash", "Crushed hard, then mixed in under the dry drums. Move Mix and listen to the room grow.",
          {fet, -30, 20, .1f, 60, 0, 60, 6, .35f, output, 1, 1}},
         {"Warm Blanket", "Slow and wide for a whole mix. The harder it is pushed, the firmer it holds.",
-         {variMu, -16, 2.5f, 40, 600, 18, 60, 1, 1, output, 1, 1}},
+         {variMu, -12, 2.5f, 40, 600, 18, 60, 1, 1, output, 1, 1}},
         {"Bass, Level", "Evens out a bass line note to note without flattening the pluck.",
          {opto, -22, 5, 15, 250, 9, 20, 3, 1, output, 1, 1}},
         {"Strum Tamer", "Catches the loud down-strokes of a strummed acoustic and leaves the rest alone.",
-         {variMu, -20, 3, 12, 220, 12, 90, 2, 1, output, 1, 1}},
+         {variMu, -16, 3, 12, 220, 12, 90, 2, 1, output, 1, 1}},
         {"Whisper Up", "Heavy levelling with make-up, to bring the quiet words forward.",
          {opto, -34, 3, 12, 500, 15, 80, 8, 1, output, 1, 1}},
         {"Breathing Wrong", "On purpose: release too fast, threshold too low. This is pumping. Now fix it.",
@@ -108,8 +108,62 @@ public:
     void publish() noexcept {}
 
 private:
+    struct Filter {
+        double b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+        std::array<double, 2> s1 {}, s2 {};
+        double tick(double x, size_t i) noexcept;
+    };
+    struct Weight {
+        Filter shelf, cut;
+        double power(dawn::Frame) noexcept;
+    };
+    // Three seconds of ten-millisecond energy sums. Output has its own meter
+    // because gain may have changed considerably within those three seconds.
+    using Energy = std::array<double, 3>;
+    std::array<Weight, 3> meters {};
+    std::array<Energy, 300> history {};
+    Energy bucket {}, total {};
+    size_t cursor = 0, filled = 0;
+    int interval = 0, elapsed = 0, active = 0;
+    double matching = 0, wanted = 0, matchStep = 0, slew = 0;
+    float automatic = 0;
+    bool audible = false;
+    void measure(dawn::Frame, dawn::Frame, dawn::Frame) noexcept;
+
+    struct Average {
+        double first = 0, second = 0;
+        double tick(double, double) noexcept;
+    };
+    struct Peak {
+        float value = 0;
+        int remaining = 0;
+        float tick(float, int, float) noexcept;
+    };
+    struct Cell {
+        float rise = 0, fall = 0, slope = 0, width = 0, ratio = 1;
+        float front = 0, warmth = 0, edge = 0;
+    } cell;
     dawn::Smoother<count> params;
-    float rate = 48000;
+    Settings last {};
+    Topology family = vca;
+    std::array<Average, 2> power {};
+    Peak crest;
+    std::array<double, 2> bass {};
+    double pivot = 0;
+    Filter highpass;
+    double reduction = 0, slow = 0, memory = 0;
+    float rate = 48000, averageStep = 0, memoryStep = 0, peakDecay = 0;
+    float sensed = -90, gain = 1, applied = 0;
+    float startDb = 0, startEven = 0, startOdd = 0, even = 0, odd = 0;
+    int hold = 0, fade = 0, changing = 0;
+    std::array<float, 3> monitor {};
+    int selecting = 0;
+    int hop = 0, column = 0;
+    dawn::glass::Trace<View::lanes>::Column lanes {};
+
+    void tune(const Settings&) noexcept;
+    float control(dawn::Frame, const Settings&) noexcept;
+    void draw(dawn::Frame, dawn::Frame, dawn::Frame) noexcept;
 };
 
 } // namespace pressglass
