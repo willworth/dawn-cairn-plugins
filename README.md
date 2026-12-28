@@ -14,6 +14,9 @@ Free instruments and effects from [Dawn Cairn Studio](https://dawncairn.studio/p
 | [Pressglass](pressglass/) | An effect. A compressor you can see through, with ten listening exercises. | 0.1.0, unreleased |
 | [Roomglass](roomglass/) | An effect. A reverb built from a floorplan you can drag, with nine listening exercises. | 0.1.0, unreleased |
 | [Bandglass](bandglass/) | An effect. An equaliser you can see through, with eleven listening exercises and a blind frequency round. | 0.1.0, unreleased |
+| [Spyglass](spyglass/) | An effect for the master. A finished record beside your mix at matched loudness, a region at a time, with ten listening exercises. | 0.1.0, unreleased |
+| [Burnglass](burnglass/) | An effect. Saturation you can see through: four ways to bend a sound, with ten listening exercises. | 0.1.0, unreleased |
+| [Sandglass](sandglass/) | An effect. A de-esser you can see through, with nine listening exercises. | 0.1.0, unreleased |
 
 These are early versions for Apple Silicon Macs on macOS 13 or later, as VST3, AU and standalone apps. There is no Windows or Intel build yet.
 
@@ -65,6 +68,19 @@ ctest --test-dir build -R glass --output-on-failure
 ```
 
 The lab drives the three panels without a screen, saves pictures of them and opens the built VST3s in mono and stereo.
+
+## Testing Spyglass, Burnglass and Sandglass
+
+Each has its own sound check and its own panel lab.
+
+```sh
+ctest --test-dir build -R "spyglass|burnglass|sandglass" --output-on-failure
+./build/spyglass/spyglass_lab --out build/screenshots \
+  --vst3 build/spyglass/Spyglass_artefacts/Release/VST3/Spyglass.vst3
+./build/burnglass/burnglass_render --out burnglass/demos
+```
+
+The sound checks also write listening demos when given `--out`. The other two labs and sound checks take the same arguments.
 
 ## Licence
 

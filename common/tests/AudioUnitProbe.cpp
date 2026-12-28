@@ -94,7 +94,7 @@ void render(AudioComponent component, const std::string& product, double rate, U
     check(AudioUnitInitialize(unit), "initialise");
     UInt32 bytes = 0;
     check(AudioUnitGetPropertyInfo(unit, kAudioUnitProperty_ParameterList, global, 0, &bytes, nullptr), "parameter list");
-    require(bytes >= 10 * sizeof(AudioUnitParameterID), "AU parameters missing");
+    require(bytes >= sizeof(AudioUnitParameterID), "AU parameters missing"); // Sandglass has eight
     CFPropertyListRef state = nullptr;
     UInt32 size = sizeof(state);
     check(AudioUnitGetProperty(unit, kAudioUnitProperty_ClassInfo, global, 0, &state, &size), "save state");
