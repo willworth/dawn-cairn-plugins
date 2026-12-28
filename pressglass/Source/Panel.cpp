@@ -200,7 +200,6 @@ public:
             // One veil over the pair costs less than a gradient inside each shape.
             g.setGradientFill({glassColour().withAlpha(0.f), 0, scale.y(-9.f), glassColour().withAlpha(.76f), 0, scale.bottom, false});
             g.fillRect(area.withTrimmedLeft(margin).withTop(scale.y(-9.f)));
-            // With Match on the output often stands taller than the input, so the input keeps an outline.
             edge(g, columns, ivory.withAlpha(listen == Pressglass::dry ? .95f : .5f), 1.f, in);
             curtain(g, columns, scale, curtainLight);
             if (learning)
@@ -246,7 +245,9 @@ private:
         return std::max(level(a[low], a[high]), level(b[low], b[high]));
     }
     float inAt(int age) const { return pairAt(age, View::inLow, View::inHigh); }
-    float outAt(int age) const { return pairAt(age, View::outLow, View::outHigh); }
+    // The body is the level straight after the gain cell, before Make-up or Match, so the gap
+    // between it and the input is exactly as deep as the curtain and both sit on the threshold's scale.
+    float outAt(int age) const { return inAt(age) + std::min(0.f, history.back(age)[View::reduction]); }
     float x(int age) const { return plot().getRight() - static_cast<float>(age); }
 
     template <class Y> void trace(Path& path, int columns, Y y) const {
@@ -342,7 +343,7 @@ private:
             at += wide + 26.f;
         };
         key("In", slate.light.withAlpha(.55f), false);
-        key("Out", sent, false);
+        key("After", sent, false);
         if (learning) key("Detector", gold, true);
         key("Turned down", slate.accent, false);
         // The deepest bite of the last half second: a number that can be read while it moves.
@@ -374,7 +375,7 @@ private:
         const Box card {at > area.getCentreX() ? at - 116.f : at + 8.f, area.getCentreY() - 28.f, 108.f, 57.f};
         plate(card);
         const std::array<std::pair<const char*, String>, 3> facts {{
-            {"In", number(inAt(cursor)) + " dB"}, {"Out", number(outAt(cursor)) + " dB"},
+            {"In", number(inAt(cursor)) + " dB"}, {"After", number(outAt(cursor)) + " dB"},
             {"Down", String(std::abs(history.back(cursor)[View::reduction]), 1) + " dB"}}};
         const std::array<Colour, 3> inks {slate.light, sent, removed.brighter(.2f)};
         for (size_t i = 0; i < facts.size(); ++i) {
@@ -571,13 +572,15 @@ public:
         const auto& spec = Pressglass::controls[Pressglass::learn];
         study = &button(spec.id, spec.name, {28, 409, 64, 35}, Style::key, spec.tip, [this] {
             const float on = unit.value(Pressglass::learn) > .5f ? 0.f : 1.f;
+            if (on < .5f && matching()) keepLevel();
             unit.set(Pressglass::learn, on, true);
             unit.set(Pressglass::match, on, true);
             refresh();
         });
         family.setBounds(106, 409, 212, 35);
         monitor.setBounds(332, 409, 170, 35);
-        toggle(Pressglass::match, {516, 409, 66, 35});
+        auto& matcher = toggle(Pressglass::match, {516, 409, 66, 35});
+        matcher.onClick = [this, &matcher] { if (!matcher.getToggleState()) keepLevel(); };
         ears.onMove = [this] {
             fx.drawerOpen.store(ears.isOpen());
             fx.lesson.store(ears.page());
@@ -635,6 +638,15 @@ public:
 
 private:
     bool matching() const noexcept { return unit.value(Pressglass::match) > .5f; }
+    // Switching Match off by hand must not change the level: Make-up takes over the gain Match
+    // had found. Nothing has been measured before any sound, and then Make-up is left alone.
+    void keepLevel() {
+        if (shown[1] <= -690.f) return;
+        const auto& spec = Pressglass::controls[Pressglass::makeup];
+        const float found = std::clamp(shown[0] * .1f, spec.low, spec.high);
+        unit.set(Pressglass::makeup, found, true);
+        status("Make-up now holds the level Match found, " + signedDb(found) + ".", 200);
+    }
 
     // Learn off gives the whole stage to the X-ray. The controls under it never move.
     void arrange() {

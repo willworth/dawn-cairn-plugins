@@ -74,6 +74,12 @@ public:
         link.sendInitialUpdate();
     }
     int selected() const noexcept { return current; }
+    // When each choice stands for something that has its own colour on the stage, its key wears that colour.
+    void tint(std::vector<Colour> perKey) { tints = std::move(perKey); repaint(); }
+    // A choice that has nothing to offer just now stays pressable but is written faintly.
+    void fade(int key, bool on) {
+        if (std::exchange(faded, on ? key : -1) != faded) repaint();
+    }
     void resized() override {
         // Long names get more room, so the padding round every name is the same.
         std::vector<float> widths;
@@ -106,14 +112,19 @@ private:
         const auto a = area.reduced(1.f);
         const bool lit = i == current;
         if (lit || over) {
-            g.setColour(lit ? theme.signal : theme.light.withAlpha(down ? .2f : .1f));
+            g.setColour(lit ? tone(i, theme.signal) : theme.light.withAlpha(down ? .2f : .1f));
             g.fillRoundedRectangle(a, 4.5f);
         }
-        small(g, area, label, lit ? theme.recess : ivory.withAlpha(over ? 1.f : .8f), Justification::centred, 10.7f);
+        small(g, area, label, lit ? theme.recess : tone(i, ivory).withAlpha(i == faded ? .34f : over ? 1.f : .8f),
+              Justification::centred, 10.7f);
+    }
+    Colour tone(int i, Colour plain) const {
+        return juce::isPositiveAndBelow(i, static_cast<int>(tints.size())) ? tints[static_cast<size_t>(i)] : plain;
     }
     const Theme theme;
     std::vector<std::unique_ptr<Press>> keys;
-    int current = -1;
+    std::vector<Colour> tints;
+    int current = -1, faded = -1;
     juce::ParameterAttachment link;
 };
 
@@ -172,7 +183,7 @@ public:
         forward("Next", "forward", [this](Graphics& g, Box a, bool over, bool) { drawLink(g, a, "Next", 1, over); }) {
         setTitle("Guided Ears");
         setComponentID("drawer");
-        explain(spine, "Open or close Guided Ears: ten short listening exercises.");
+        explain(spine, "Open or close Guided Ears: " + number() + " short listening exercises.");
         explain(contents, "Back to the list of lessons.");
         explain(back, "The lesson before this one.");
         explain(forward, "The lesson after this one.");
@@ -250,7 +261,7 @@ public:
         const auto area = body();
         if (current < 0) {
             text(g, {area.getX(), 12, area.getWidth(), 26}, "Guided Ears", italic(20.f), ink, Justification::centredLeft);
-            text(g, {area.getX(), 38, area.getWidth(), 20}, "Ten things to do with a loop and your ears", type(11.6f), pencil,
+            text(g, {area.getX(), 38, area.getWidth(), 20}, number().substring(0, 1).toUpperCase() + number().substring(1) + " things to do with a loop and your ears", type(11.6f), pencil,
                  Justification::centredLeft);
             return;
         }
@@ -264,6 +275,10 @@ private:
     static constexpr int spineWidth = 20;
     static constexpr float footer = 32.f;
     int count() const noexcept { return static_cast<int>(lessons.size()); }
+    String number() const {
+        constexpr std::array<const char*, 5> names {"eight", "nine", "ten", "eleven", "twelve"};
+        return count() >= 8 && count() <= 12 ? String(names[static_cast<size_t>(count() - 8)]) : String(count());
+    }
     Box body() const { return getLocalBounds().toFloat().withTrimmedLeft(float(spineWidth) + 13.f).withTrimmedRight(14.f); }
     void turn(bool open, int page) {
         show(open, page);

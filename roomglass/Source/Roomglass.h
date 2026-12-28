@@ -56,7 +56,7 @@ public:
     // Decay, Pre-delay ms, Low cut Hz, High cut Hz, Direct, Early and Late dB, Listen, Output dB, Learn.
     static constexpr std::array<Patch, 12> presets {{
         {"Start Here", "Drag the microphones away from the source and hear the room take over.",
-         {room, 6, 8, .41f, .7f, .44f, .61f, .4f, plaster, plaster, plaster, plaster, 1, 0, 20, 20000, 0, 0, 0, all, 0, 1}},
+         {room, 6, 8, .47f, .68f, .52f, .56f, .4f, cedar, velvet, velvet, cedar, 1, 0, 20, 20000, 0, 0, 0, all, 0, 1}},
         {"Wooden Booth", "Small and dry. Listen to Early alone: the walls arrive almost with the voice.",
          {room, 3, 3.5f, .5f, .6f, .5f, .35f, .25f, cedar, cedar, cedar, cedar, .62f, 0, 20, 20000, 0, -6, -13, all, 0, 1}},
         {"Stone Stairwell", "Hard walls and a long ring. Press Abbey Road to keep the mud out.",
