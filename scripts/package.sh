@@ -71,5 +71,6 @@ package() { # source folder, CMake target, product name, file name
 package skein Skein "Skein" skein
 package skein SkeinResonator "Skein Resonator" skein-resonator
 package footboard Footboard "Footboard" footboard
+package spool Spool "Spool" spool
 [ -f "$out/SHA256SUMS" ] || { echo "No plugin matched:$wanted" >&2; exit 1; }
 cat "$out/SHA256SUMS"

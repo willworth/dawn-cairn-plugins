@@ -19,3 +19,4 @@ FetchContent_MakeAvailable(JUCE)
 
 add_subdirectory(skein)
 add_subdirectory(footboard)
+add_subdirectory(spool)
