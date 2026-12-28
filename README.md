@@ -13,6 +13,7 @@ Free instruments and effects from [Dawn Cairn Studio](https://dawncairn.studio/p
 | [Patter](patter/) | An effect. Tap the rhythm first, try different metres afterwards and drag the result out as MIDI. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/patter-v0.1.0) |
 | [Pressglass](pressglass/) | An effect. A compressor you can see through, with ten listening exercises. | 0.1.0, unreleased |
 | [Roomglass](roomglass/) | An effect. A reverb built from a floorplan you can drag, with nine listening exercises. | 0.1.0, unreleased |
+| [Bandglass](bandglass/) | An effect. An equaliser you can see through, with eleven listening exercises and a blind frequency round. | 0.1.0, unreleased |
 
 These are early versions for Apple Silicon Macs on macOS 13 or later, as VST3, AU and standalone apps. There is no Windows or Intel build yet.
 
@@ -53,16 +54,17 @@ In `build/listen`, play **First listen.wav**. A pen tap from Patter becomes a Ti
 
 The lab checks editor gestures, imported sounds, preset recall and MIDI files. It also opens each supplied VST3 by path. The AU test registers the supplied factories only inside the test process. Both exercise mono and stereo routing without an audio device.
 
-## Testing Pressglass and Roomglass
+## Testing Pressglass, Roomglass and Bandglass
 
 ```sh
-ctest --test-dir build -R "glass|pressglass|roomglass" --output-on-failure
+ctest --test-dir build -R glass --output-on-failure
 ./build/common/tests/glass_lab --out build/screenshots \
   --vst3 build/pressglass/Pressglass_artefacts/Release/VST3/Pressglass.vst3 \
-  --vst3 build/roomglass/Roomglass_artefacts/Release/VST3/Roomglass.vst3
+  --vst3 build/roomglass/Roomglass_artefacts/Release/VST3/Roomglass.vst3 \
+  --vst3 build/bandglass/Bandglass_artefacts/Release/VST3/Bandglass.vst3
 ```
 
-The lab drives both panels without a screen, saves pictures of them and opens the built VST3s in mono and stereo.
+The lab drives the three panels without a screen, saves pictures of them and opens the built VST3s in mono and stereo.
 
 ## Licence
 

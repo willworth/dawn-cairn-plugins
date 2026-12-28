@@ -79,7 +79,11 @@ protected:
     Button& button(const String& id, const String& title, Rect, Style, const String& tip, std::function<void()> = {});
     Button& toggle(size_t parameter, Rect);
     Menu& selector(size_t parameter, Rect);
-    void knobs(int x, int w, const String& caption, std::initializer_list<size_t> parameters, bool alternate = false);
+    // Returns the row's number. `spare` keeps room free at the right-hand end for other controls.
+    size_t knobs(int x, int w, const String& caption, std::initializer_list<size_t> parameters, bool alternate = false, int spare = 0);
+    // Rows may share one place, with one of them showing at a time.
+    void showRow(size_t row, bool on);
+    void relabel(size_t parameter, const String& shorter);
     void help(juce::Component&, const String&);
     void begin(size_t);
     void move(size_t, float actual);
@@ -89,8 +93,8 @@ protected:
     std::unique_ptr<juce::FileChooser> filePicker;
 
 private:
-    struct Row { Rect bounds; String caption; };
-    struct Dial { Rect bounds; size_t index; };
+    struct Row { Rect bounds; String caption; bool shown = true; };
+    struct Dial { Rect bounds; size_t index, row; String name; juce::Component* knob; };
     Hardware hardware;
     std::vector<std::unique_ptr<juce::Component>> widgets;
     std::vector<std::unique_ptr<State::SliderAttachment>> dials;

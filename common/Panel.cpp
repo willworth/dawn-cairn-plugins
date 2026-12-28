@@ -285,14 +285,16 @@ Face::Menu& Face::selector(size_t i, Rect area) {
     return result;
 }
 
-void Face::knobs(int x, int w, const String& caption, std::initializer_list<size_t> parameters, bool alternate) {
+size_t Face::knobs(int x, int w, const String& caption, std::initializer_list<size_t> parameters, bool alternate, int spare) {
+    const auto row = rows.size();
     rows.push_back({{x, 471, w, 139}, caption});
-    const int wide = (w - 12) / static_cast<int>(parameters.size());
-    int at = x + (w - wide * static_cast<int>(parameters.size())) / 2;
+    if (parameters.size() == 0) return row;
+    const int wide = (w - 12 - spare) / static_cast<int>(parameters.size());
+    int at = x + (w - spare - wide * static_cast<int>(parameters.size())) / 2;
     for (auto i : parameters) {
         const auto& spec = unit.specs[i];
-        labels.push_back({{at, 495, wide, 18}, i});
         auto s = std::make_unique<Slider>();
+        labels.push_back({{at, 495, wide, 18}, i, row, spec.name, s.get()});
         s->setTitle(spec.name);
         s->setComponentID(spec.id);
         s->setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
@@ -317,6 +319,17 @@ void Face::knobs(int x, int w, const String& caption, std::initializer_list<size
         widgets.push_back(std::move(s));
         at += wide;
     }
+    return row;
+}
+
+void Face::showRow(size_t row, bool on) {
+    if (std::exchange(rows[row].shown, on) == on) return;
+    for (const auto& label : labels) if (label.row == row) label.knob->setVisible(on);
+    repaint(rows[row].bounds.expanded(2));
+}
+
+void Face::relabel(size_t parameter, const String& shorter) {
+    for (auto& label : labels) if (label.index == parameter) label.name = shorter;
 }
 
 void Face::begin(size_t i) { unit.parameter(i).beginChangeGesture(); }
@@ -444,6 +457,7 @@ void Face::paint(Graphics& g) {
     }
     if (g.clipRegionIntersects({0, 464, width, 176})) {
         for (const auto& row : rows) {
+            if (!row.shown) continue;
             const auto a = row.bounds.toFloat();
             g.setColour(paper); g.fillRoundedRectangle(a.translated(0, 1), 6);
             g.setColour(shelf); g.fillRoundedRectangle(a, 6);
@@ -454,7 +468,7 @@ void Face::paint(Graphics& g) {
             line(g, {labelEnd, a.getY() + 13}, {a.getRight() - 14, a.getY() + 13}, rule);
         }
         for (const auto& label : labels)
-            small(g, label.bounds.toFloat(), unit.specs[label.index].name, pencil, Justification::centred, 10.5f);
+            if (rows[label.row].shown) small(g, label.bounds.toFloat(), label.name, pencil, Justification::centred, 10.5f);
         disc(g, {24, 624}, 2.75f, theme.accent);
         text(g, {35, 612, 930, 24}, bottomText.isEmpty() ? String(theme.help) : bottomText,
              type(12.1f), messageFrames ? theme.accent : pencil, left);

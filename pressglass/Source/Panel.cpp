@@ -579,8 +579,14 @@ public:
         });
         family.setBounds(106, 409, 212, 35);
         monitor.setBounds(332, 409, 170, 35);
-        auto& matcher = toggle(Pressglass::match, {516, 409, 66, 35});
-        matcher.onClick = [this, &matcher] { if (!matcher.getToggleState()) keepLevel(); };
+        // Not a plain toggle either: only a hand on this key hands the level to Make-up, never a host or a session.
+        const auto& equal = Pressglass::controls[Pressglass::match];
+        matcher = &button(equal.id, equal.name, {516, 409, 66, 35}, Style::key, equal.tip, [this] {
+            const bool on = !matching();
+            if (!on) keepLevel();
+            unit.set(Pressglass::match, on ? 1.f : 0.f, true);
+            refresh();
+        });
         ears.onMove = [this] {
             fx.drawerOpen.store(ears.isOpen());
             fx.lesson.store(ears.page());
@@ -600,6 +606,7 @@ public:
         const auto settings = fx.settings();
         const bool learning = settings[Pressglass::learn] > .5f;
         study->setToggleState(learning, juce::dontSendNotification);
+        matcher->setToggleState(matching(), juce::dontSendNotification);
         if (fx.drawerOpen.load() != ears.isOpen() || fx.lesson.load() != ears.page() || !arranged) {
             ears.show(fx.drawerOpen.load(), fx.lesson.load());
             arrange();
@@ -697,7 +704,7 @@ private:
     glass::Drawer ears;
     Note note;
     Slider* makeup = nullptr;
-    Button* study = nullptr;
+    Button *study = nullptr, *matcher = nullptr;
     std::array<float, 4> shown {};
     float depth = 0;
     bool shownMatch = false, arranged = false;

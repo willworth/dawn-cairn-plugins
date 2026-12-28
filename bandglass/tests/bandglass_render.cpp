@@ -455,6 +455,11 @@ void paths(FX& fx, const Samples& input) {
     x[1] = {-8.f,std::numeric_limits<float>::min()};
     const auto wire = render(fx,x,FX::presets.back().values);
     test(std::equal(x.begin(),x.end(),wire.begin(),same),"Flat, open cuts and Match form a bit-exact wire");
+    // A host's parameter steps leave a few ten-millionths of a dB where the user set 0.
+    auto nearly = FX::presets.back().values;
+    for (auto gain : {FX::lowShelfGain,FX::lowGain,FX::midGain,FX::highGain,FX::highShelfGain}) nearly[gain] = 2.7e-7f;
+    const auto stepped = render(fx,x,nearly);
+    test(std::equal(x.begin(),x.end(),stepped.begin(),same),"0 dB as a host stores it is still a bit-exact wire");
     auto matched = single(FX::bellMid,1000,9,1);
     matched[FX::match] = 1;
     fx.prepare(sr);

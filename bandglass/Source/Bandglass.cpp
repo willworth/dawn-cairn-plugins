@@ -144,7 +144,8 @@ Bandglass::Shape Bandglass::shape(const Settings& p, Band job) noexcept {
         if (family == console) q = std::min(24.f,q*(.50f+.15f*std::abs(db)));
         if (family == passive) q = (db < 0 ? 1.2f : .88f)*q/(.55f+q);
     }
-    return {f,db,q,value(p,lowShelfOn+static_cast<size_t>(job)-1) > 0 && std::abs(db) > 0};
+    // A host stores 0 dB as a few ten-millionths, which must still count as nothing in circuit.
+    return {f,db,q,value(p,lowShelfOn+static_cast<size_t>(job)-1) > 0 && std::abs(db) >= .005f};
 }
 
 float Bandglass::band(const Settings& p, Band job, float hz) noexcept { return curve(shape(p,job),job,hz); }

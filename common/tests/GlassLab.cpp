@@ -3,6 +3,7 @@
 #include "GlassKit.h"
 #include "pressglass/Source/Plugin.h"
 #include "roomglass/Source/Plugin.h"
+#include "bandglass/Source/Plugin.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -15,6 +16,7 @@ using Buffer = juce::AudioBuffer<float>;
 using PG = pressglass::Pressglass;
 using Lane = PG::View::Lane;
 using RG = roomglass::Roomglass;
+using BG = bandglass::Bandglass;
 using Drawer = dawn::ui::glass::Drawer;
 constexpr int block = 256;
 File out;
@@ -314,6 +316,24 @@ void learning() {
     test(p.value(PG::match) < .5f && drawer.isVisible(), "A host changing Learn leaves Match alone");
     p.setCurrentProgram(4);
     test(p.value(PG::match) < .5f && p.value(PG::learn) > .5f, "Presets leave Match and Learn alone");
+    {
+        // Only a hand on the key hands the level over. A host's automation must never write Make-up.
+        p.set(PG::match, 1, false);
+        p.set(PG::makeup, 2, false);
+        s.play(6);
+        w.editor.advance();
+        p.set(PG::match, 0, false);
+        w.editor.advance();
+        test(std::abs(p.value(PG::makeup) - 2.f) < .01f, "A host switching Match off leaves Make-up alone");
+        p.set(PG::match, 1, false);
+        s.play(1);
+        w.editor.advance();
+        const float found = p.engine.view.matched.load();
+        Watch watch(p.parameter(PG::makeup));
+        w.press("match");
+        test(p.value(PG::match) < .5f && watch.whole(1) && std::abs(p.value(PG::makeup) - found) < .4f &&
+             std::abs(found - 2.f) > .2f, "Match off by hand copies the gain it found into Make-up");
+    }
 
     w.press("spine");
     test(drawer.isOpen() && drawer.page() == -1 && inside(w.face) && apart(w.face) && w.part("scope").getWidth() >= 540 &&
@@ -942,6 +962,871 @@ void roomAlbum() {
     photo("-mix-plate");
 }
 
+// ---- Bandglass
+
+// Something in every octave: a bass, a strummed chord, a sung line and a brushed top.
+float song(float t) {
+    t = std::fmod(t, 4.f);
+    float y = 0;
+    for (int i = 0; i < 8; ++i) {
+        const auto s = t - .5f * static_cast<float>(i);
+        if (s < 0 || s > 1.4f) continue;
+        for (const float f : {98.f, 146.8f, 196.f, 246.9f, 392.f}) y += .17f * pluck(s - f * .00004f, f, 2.6f);
+        if (i % 2 == 0) y += .3f * std::sin(tau * 49.f * s) * std::exp(-3.f * s) * smooth(s * 90.f);
+    }
+    const float phrase = smooth((t - .6f) * 5.f) * smooth((3.4f - t) * 4.f);
+    for (int h = 1; h <= 24; ++h)
+        y += .07f * phrase * std::sin(tau * 293.7f * float(h) * t + .05f * float(h) * std::sin(tau * 5.f * t)) / std::sqrt(static_cast<float>(h));
+    Random noise {static_cast<uint32_t>(t * float(sr)) * 2654435761u + 1u};
+    y += .035f * noise.bipolar() * (.4f + std::exp(-14.f * std::fmod(t, .25f)));
+    return std::clamp(y * .8f, -.97f, .97f);
+}
+float hush(float) { return 0.f; }
+using Desk = Player<bandglass::Plugin, song, 4>;
+using Quiet = Player<bandglass::Plugin, hush, 4>;
+
+constexpr std::array<const char*, 7> bandNames {"Low cut", "Low shelf", "Low", "Mid", "High", "High shelf", "High cut"};
+// The middle of a dot, found only from what the pointer is told while it wanders over the glass.
+juce::Point<float> dot(Window& w, int band) {
+    auto& scope = w.part("scope");
+    const auto wanted = String(bandNames[size_t(band)]) + ":";
+    juce::Point<float> sum;
+    int n = 0;
+    for (int y = 24; y < scope.getHeight() - 40; y += 2)
+        for (int x = 0; x < scope.getWidth(); x += 2) {
+            scope.mouseMove(mouse(scope, float(x), float(y)));
+            if (!scope.getProperties()["help"].toString().startsWith(wanted)) continue;
+            sum += {float(x), float(y)};
+            ++n;
+        }
+    scope.mouseExit(mouse(scope, 0, 0));
+    return n == 0 ? juce::Point<float> {-1, -1} : sum / float(n);
+}
+juce::MouseEvent keyed(juce::Component& target, juce::Point<float> from, juce::Point<float> to, int modifiers) {
+    return {juce::Desktop::getInstance().getMainMouseSource(), to, juce::ModifierKeys::leftButtonModifier | modifiers, 1.f, 0.f, 0.f, 0.f, 0.f,
+            &target, &target, juce::Time::getCurrentTime(), from, juce::Time::getCurrentTime(), 1, from != to};
+}
+void pullWith(Window& w, juce::Component& part, juce::Point<float> from, juce::Point<float> by, int modifiers) {
+    part.mouseDown(keyed(part, from, from, modifiers));
+    for (int i = 1; i <= 4; ++i) part.mouseDrag(keyed(part, from, from + by * (float(i) / 4.f), modifiers));
+    part.mouseUp(keyed(part, from, from + by, modifiers));
+    w.editor.advance();
+}
+juce::Slider& dial(Window& w, size_t parameter) { return dynamic_cast<juce::Slider&>(w.part(BG::controls[parameter].id)); }
+constexpr std::array<size_t, 7> hzOf {BG::lowCut, BG::lowShelf, BG::lowFreq, BG::midFreq, BG::highFreq, BG::highShelf, BG::highCut};
+constexpr std::array<size_t, 7> gainOf {BG::count, BG::lowShelfGain, BG::lowGain, BG::midGain, BG::highGain, BG::highShelfGain, BG::count};
+constexpr std::array<size_t, 7> qOf {BG::count, BG::count, BG::lowQ, BG::midQ, BG::highQ, BG::count, BG::count};
+constexpr std::array<size_t, 7> onOf {BG::count, BG::lowShelfOn, BG::lowOn, BG::midOn, BG::highOn, BG::highShelfOn, BG::count};
+
+void bandControls() {
+    Desk s;
+    auto& p = s.plugin;
+    Window w(p);
+    const std::array<std::pair<size_t, juce::StringArray>, 3> groups {{
+        {BG::type, {"Clean", "Console", "Passive"}}, {BG::listen, {"Output", "Dry", "Delta"}}, {BG::slope, {"12 dB", "24 dB"}}}};
+    for (const auto& [parameter, names] : groups) {
+        const std::string tag = std::string("Bandglass ") + p.specs[parameter].name;
+        auto& part = dynamic_cast<dawn::ui::glass::Switch&>(w.part(p.specs[parameter].id));
+        bool clicks = true, follows = true;
+        for (int i = names.size(); --i >= 0;) {
+            p.set(parameter, i == 0 ? 1.f : 0.f, false);
+            Watch watch(p.parameter(parameter));
+            dynamic_cast<juce::Button&>(*Window::find(part, names[i])).onClick();
+            clicks = clicks && juce::roundToInt(p.value(parameter)) == i && watch.whole(1) && part.selected() == i;
+            p.set(parameter, i == 0 ? 1.f : 0.f, false);
+            p.set(parameter, static_cast<float>(i), false);
+            follows = follows && part.selected() == i;
+        }
+        test(clicks && follows, tag + " switch sets its parameter in one gesture and follows the host");
+    }
+    p.setCurrentProgram(0);
+    w.press("Clean");
+    // Every parameter has a control, and moving either end moves the other.
+    bool bound = true;
+    for (size_t i = 0; i < BG::count; ++i) {
+        const auto& spec = p.specs[i];
+        if (spec.unit == dawn::Unit::choice || spec.unit == dawn::Unit::toggle) continue;
+        auto& knob = dial(w, i);
+        for (const float share : {.8f, .3f}) {
+            const float v = spec.low + share * (spec.high - spec.low);
+            p.set(i, v, false);
+            bound = bound && std::abs(knob.getValue() - double(v)) < .06;
+        }
+        knob.setValue(knob.getMaximum(), juce::sendNotificationSync);
+        bound = bound && std::abs(p.value(i) - spec.high) < .001f;
+    }
+    test(bound, "Every Bandglass knob is bound to its parameter both ways");
+    p.setCurrentProgram(0);
+    w.editor.advance();
+
+    bool rows = true, laid = true, readouts = true;
+    for (int band = 0; band < 7; ++band) {
+        w.press("band" + String(band + 1));
+        for (int other = 0; other < 7; ++other) {
+            const auto i = size_t(other);
+            const bool mine = other == band;
+            if (gainOf[i] == BG::count) continue;
+            rows = rows && dial(w, hzOf[i]).isVisible() == mine && dial(w, gainOf[i]).isVisible() == mine && w.part(p.specs[onOf[i]].id).isVisible() == mine;
+            if (qOf[i] != BG::count) rows = rows && dial(w, qOf[i]).isVisible() == mine;
+        }
+        const bool gained = gainOf[size_t(band)] != BG::count;
+        rows = rows && p.selected.load() == band && w.part("flip").isVisible() == gained && w.part("solo").isVisible() == gained &&
+               dial(w, BG::lowCut).isVisible() && dial(w, BG::highCut).isVisible() && dial(w, BG::output).isVisible() && w.part("slope").isVisible();
+        laid = laid && inside(w.face) && apart(w.face);
+        for (const auto i : {hzOf[size_t(band)], gainOf[size_t(band)], qOf[size_t(band)]})
+            if (gained && i != BG::count) readouts = readouts && dial(w, i).getTextFromValue(dial(w, i).getValue()) == dawn::display(p.specs[i], p.value(i));
+    }
+    test(rows, "Choosing a band shows its own knobs and switches and no others");
+    test(laid, "No band's controls overlap or leave the face");
+    test(readouts, "Each band's knobs print its values");
+    for (int width : {750, 1000, 1750}) {
+        w.editor.setSize(width, juce::roundToInt(width * .64));
+        w.editor.advance();
+        test(render(w.editor).getWidth() == width, "Bandglass draws at " + std::to_string(width) + " wide");
+    }
+    w.editor.setSize(1000, 640);
+
+    w.press("band4");
+    p.set(BG::midGain, 6, false);
+    {
+        Watch watch(p.parameter(BG::midGain));
+        w.press("flip");
+        test(std::abs(p.value(BG::midGain) + 6.f) < .01f && watch.whole(1), "Flip turns +6 into -6 in one gesture");
+        w.press("flip");
+        test(std::abs(p.value(BG::midGain) - 6.f) < .01f, "And back");
+    }
+    {
+        auto& on = dynamic_cast<juce::Button&>(w.part("midOn"));
+        Watch watch(p.parameter(BG::midOn));
+        on.setToggleState(false, juce::sendNotificationSync);
+        test(p.value(BG::midOn) < .5f && watch.whole(1), "On takes the band out");
+        p.set(BG::midOn, 1, false);
+        test(on.getToggleState(), "And follows the host back in");
+    }
+    {
+        Watch watch(p.parameter(BG::solo));
+        w.press("solo");
+        test(juce::roundToInt(p.value(BG::solo)) == BG::bellMid && dynamic_cast<juce::Button&>(w.part("solo")).getToggleState(), "Solo plays the chosen band");
+        w.press("band5");
+        test(juce::roundToInt(p.value(BG::solo)) == BG::bellHigh, "Solo follows the hand to another band");
+        w.press("band7");
+        test(p.value(BG::solo) < .5f && watch.whole(3), "Taking hold of a cut ends Solo");
+        w.press("band4");
+        w.press("solo");
+        w.press("solo");
+        test(p.value(BG::solo) < .5f, "A second press ends Solo");
+        w.press("solo");
+        p.set(BG::source, 1, false);
+        bandglass::Plugin later;
+        test(later.restore(*p.snapshot(), false) && later.value(BG::solo) < .5f && later.value(BG::source) < .5f && std::abs(later.value(BG::midGain) - 6.f) < .01f,
+             "A saved session never opens with Solo or the noise on");
+        p.set(BG::source, 0, false);
+    }
+    {
+        Window brief(p);
+    }
+    test(p.value(BG::solo) < .5f, "Closing the window ends Solo");
+    {
+        Watch watch(p.parameter(BG::source));
+        w.press("noise");
+        const bool on = p.value(BG::source) > .5f;
+        w.press("noise");
+        test(on && p.value(BG::source) < .5f && watch.whole(2), "Noise swaps the source and swaps it back");
+    }
+    // A preset opens on the band it is about.
+    const std::array<std::pair<int, int>, 6> about {{{0, 3}, {2, 2}, {3, 2}, {5, 5}, {8, 0}, {11, 3}}};
+    bool ready = true;
+    for (const auto& [program, band] : about) {
+        p.setCurrentProgram(program);
+        w.editor.advance();
+        ready = ready && p.selected.load() == band;
+    }
+    test(ready, "A preset opens with its own band in hand");
+}
+
+void dotsCheck() {
+    Desk s;
+    auto& p = s.plugin;
+    Window w(p);
+    auto& scope = w.part("scope");
+    for (const auto& [i, v] : std::array<std::pair<size_t, float>, 8> {{{BG::lowCut, 40}, {BG::lowShelf, 100}, {BG::lowShelfGain, 6}, {BG::lowFreq, 300},
+             {BG::lowGain, -6}, {BG::midGain, 6}, {BG::highFreq, 3500}, {BG::highCut, 15000}}}) p.set(i, v, false);
+    p.set(BG::highGain, -8, false);
+    p.set(BG::highShelfGain, 4, false);
+    settle(w.editor);
+    const auto start = p.settings();
+    const auto reset = [&] { for (size_t i = 0; i < BG::count; ++i) p.set(i, start[i], false); w.editor.advance(); };
+    bool found = true, sideways = true, upright = true, gestures = true, alone = true, stays = true;
+    for (int band = 0; band < 7; ++band) {
+        reset();
+        const auto k = size_t(band);
+        const auto from = dot(w, band);
+        found = found && from.x > 0;
+        const juce::Point<float> by {band == 6 ? -30.f : 26.f, band % 2 == 0 ? 21.f : -21.f};
+        Watch hz(p.parameter(hzOf[k]));
+        const float was = p.value(hzOf[k]), level = gainOf[k] == BG::count ? 0.f : p.value(gainOf[k]);
+        {
+            Watch gain(p.parameter(gainOf[k] == BG::count ? size_t(BG::output) : gainOf[k]));
+            drag(w, scope, from, by);
+            gestures = gestures && hz.whole(1) && hz.changes > 1 && gain.whole(gainOf[k] == BG::count ? 0 : 1);
+        }
+        sideways = sideways && (p.value(hzOf[k]) - was) * by.x > 0;
+        if (gainOf[k] != BG::count) upright = upright && (p.value(gainOf[k]) - level) * by.y < 0;
+        for (size_t i = 0; i < BG::count; ++i)
+            if (i != hzOf[k] && i != gainOf[k]) alone = alone && std::abs(p.value(i) - start[i]) < .001f;
+        const auto now = dot(w, band);
+        const bool kept = std::abs(now.x - from.x - by.x) < 1.6f && std::abs(now.y - from.y - (gainOf[k] == BG::count ? 0.f : by.y)) < 1.6f;
+        if (!kept) std::cout << "      band " << band + 1 << " from " << from.toString() << " to " << now.toString() << '\n';
+        stays = stays && kept && p.selected.load() == band;
+    }
+    test(found, "All seven dots can be found with the pointer");
+    test(sideways && upright, "Right is higher in pitch and up is louder, on every dot");
+    test(gestures, "Each drag is one gesture on each control it moves");
+    test(alone, "A drag moves its own band and nothing else, and cuts only sideways");
+    test(stays, "The dot stays under the pointer and becomes the chosen band");
+
+    reset();
+    const auto mid = dot(w, 3);
+    {
+        Watch hz(p.parameter(BG::midFreq)), gain(p.parameter(BG::midGain));
+        click(w, scope, mid);
+        test(hz.changes + gain.changes + hz.begun + gain.begun == 0, "A plain click only chooses, and writes nothing");
+    }
+    drag(w, scope, mid, {0, -20});
+    const float whole = p.value(BG::midGain) - 6.f;
+    reset();
+    pullWith(w, scope, mid, {0, -20}, juce::ModifierKeys::shiftModifier);
+    const float fine = p.value(BG::midGain) - 6.f;
+    test(fine > 0.f && fine < .3f * whole, "Shift makes the same drag finer");
+    reset();
+    {
+        Watch q(p.parameter(BG::midQ)), gain(p.parameter(BG::midGain));
+        pullWith(w, scope, mid, {0, -45}, juce::ModifierKeys::altModifier);
+        test(std::abs(p.value(BG::midQ) - 2.f) < .05f && q.whole(1) && gain.changes == 0, "Option-drag changes Q alone, upwards for narrower");
+    }
+    reset();
+    {
+        Watch q(p.parameter(BG::midQ));
+        juce::MouseWheelDetails wheel {0.f, .25f, false, false, false};
+        scope.mouseWheelMove(mouse(scope, mid.x, mid.y), wheel);
+        const float up = p.value(BG::midQ);
+        wheel.deltaY = -.25f;
+        scope.mouseWheelMove(mouse(scope, mid.x, mid.y), wheel);
+        test(up > 1.2f && std::abs(p.value(BG::midQ) - 1.f) < .01f && q.whole(2), "The wheel narrows a bell and widens it again");
+        const auto shelf = dot(w, 5);
+        const auto before = p.settings();
+        scope.mouseWheelMove(mouse(scope, shelf.x, shelf.y), wheel);
+        test(before == p.settings(), "The wheel does nothing to a shelf");
+    }
+    {
+        Watch on(p.parameter(BG::midOn));
+        click(w, scope, {-50, -50});
+        scope.mouseDown(keyed(scope, mid, mid, juce::ModifierKeys::commandModifier));
+        scope.mouseUp(keyed(scope, mid, mid, juce::ModifierKeys::commandModifier));
+        test(p.value(BG::midOn) < .5f && on.whole(1), "Cmd-click takes a band out");
+        p.set(BG::midOn, 1, false);
+    }
+    bool zeroed = true;
+    for (int band = 0; band < 7; ++band) {
+        const auto k = size_t(band);
+        const auto at = dot(w, band);
+        // As a real double click arrives.
+        scope.mouseDown(mouse(scope, at.x, at.y));
+        scope.mouseUp(mouse(scope, at.x, at.y));
+        scope.mouseDown(mouse(scope, at.x, at.y));
+        scope.mouseDoubleClick(mouse(scope, at.x, at.y));
+        scope.mouseUp(mouse(scope, at.x, at.y));
+        w.editor.advance();
+        zeroed = zeroed && (band == 0 ? p.value(BG::lowCut) < 20.01f : band == 6 ? p.value(BG::highCut) > 19999.f : std::abs(p.value(gainOf[k])) < .01f);
+    }
+    test(zeroed, "Double-click returns a gain to 0 dB and a cut to its end stop");
+    p.set(BG::midFreq, 1000, false);
+    p.set(BG::highFreq, 1000, false);
+    w.press("band5");
+    drag(w, scope, dot(w, 4), {25, 0});
+    test(p.value(BG::highFreq) > 1050.f && std::abs(p.value(BG::midFreq) - 1000.f) < .1f, "Of two dots in one place, the chosen one moves");
+    Watch open(p.parameter(BG::midFreq));
+    {
+        Window brief(p);
+        settle(brief.editor);
+        auto& there = brief.part("scope");
+        const auto at = dot(brief, 3);
+        there.mouseDown(pull(there, at, at));
+        there.mouseDrag(pull(there, at, at + juce::Point<float>(12, 0)));
+        test(open.begun == 1 && open.ended == 0, "A drag holds its gesture open");
+    }
+    test(open.whole(1), "Closing the window mid-drag ends the Bandglass gesture");
+}
+
+void bandPictures() {
+    Desk s;
+    auto& p = s.plugin;
+    Window w(p);
+    auto& scope = w.part("scope");
+    const auto area = w.face.getLocalArea(&scope, scope.getLocalBounds()).withTrimmedTop(24);
+    const auto glassOnly = area.withTrimmedBottom(42);
+    settle(w.editor);
+    const auto empty = render(w.editor);
+    settle(w.editor);
+    test(same(empty, render(w.editor), area), "Bandglass holds still in silence");
+    s.play(2);
+    for (int i = 0; i < 10; ++i) w.editor.advance();
+    const auto first = render(w.editor);
+    s.play(.21f);
+    for (int i = 0; i < 4; ++i) w.editor.advance();
+    const auto second = render(w.editor);
+    test(!same(empty, first, glassOnly) && !same(first, second, glassOnly), "The spectrum moves with the sound");
+    {
+        auto patched = first.createCopy();
+        juce::Graphics g(patched);
+        g.reduceClipRegion(w.face.covered());
+        w.editor.paintEntireComponent(g, false);
+        test(same(patched, second, w.face.covered(), 1), "A partial repaint of Bandglass matches a full one");
+    }
+    for (int i = 0; i < 12; ++i) settle(w.editor);
+    test(same(empty, render(w.editor), glassOnly, 2), "The spectrum sinks when the host stops");
+
+    std::vector<juce::Image> seen {render(w.editor)};
+    bool states = true;
+    const auto differs = [&] {
+        w.editor.advance();
+        seen.push_back(render(w.editor));
+        for (size_t i = 0; i + 1 < seen.size(); ++i) states = states && !same(seen[i], seen.back(), glassOnly);
+    };
+    w.press("Delta"); differs();
+    w.press("Dry"); differs();
+    w.press("Output");
+    w.press("solo"); differs();
+    w.press("solo");
+    w.press("noise"); differs();
+    w.press("noise");
+    test(states, "Output, Delta, Dry, Solo and Noise each have their own picture");
+
+    // The line under the picture says what the Type gives.
+    const auto line = area.withTop(area.getBottom() - 41).withHeight(20);
+    p.set(BG::midQ, 2, false);
+    std::vector<juce::Image> lines;
+    for (const auto* name : {"Clean", "Console", "Passive"}) { w.press(name); lines.push_back(render(w.editor)); }
+    test(!same(lines[0], lines[1], line) && !same(lines[1], lines[2], line), "Type changes the Q given under the picture");
+    test(!same(lines[0], lines[1], glassOnly) && !same(lines[1], lines[2], glassOnly), "Type changes the drawn curve");
+    w.press("Clean");
+    // The curve really is where the engine says: look for its ivory at the peak.
+    p.setCurrentProgram(0);
+    settle(w.editor);
+    const auto peak = dot(w, 3);
+    const auto image = render(w.editor);
+    const auto x = juce::roundToInt(peak.x) + scope.getX(), zero = scope.getY();
+    p.set(BG::midGain, -6, false);
+    settle(w.editor);
+    const auto low = dot(w, 3);
+    test(low.y > peak.y + 40 && !same(image, render(w.editor), {x - 30, zero + juce::roundToInt(peak.y) - 4, 60, 60}), "The curve goes where its dot goes");
+}
+
+void matchCheck() {
+    Desk s;
+    auto& p = s.plugin;
+    Window w(p);
+    p.setCurrentProgram(6);
+    w.editor.advance();
+    p.set(BG::output, 3, false);
+    test(!w.part("output").isEnabled() && dial(w, BG::output).getTextFromValue(3).isEmpty(), "Output is dimmed while Match has the level");
+    w.press("match");
+    test(std::abs(p.value(BG::output) - 3.f) < .01f && w.part("output").isEnabled(), "With nothing measured, Match off leaves Output alone");
+    w.press("match");
+    s.play(12);
+    w.editor.advance();
+    {
+        p.set(BG::match, 0, false);
+        w.editor.advance();
+        const float left = p.value(BG::output);
+        p.set(BG::match, 1, false);
+        w.editor.advance();
+        test(std::abs(left - 3.f) < .01f, "A host switching Match off leaves Output alone");
+    }
+    const float found = p.engine.view.matched.load();
+    const auto loudness = [&] {
+        double sum = 0;
+        Buffer audio(2, block);
+        juce::MidiBuffer midi;
+        for (int left = 4 * sr / block; left > 0; --left, s.at += block) {
+            for (int i = 0; i < block; ++i) for (int ch = 0; ch < 2; ++ch) audio.setSample(ch, i, song(float((s.at + i) % (4 * sr)) / sr));
+            p.processBlock(audio, midi);
+            const double r = double(audio.getRMSLevel(0, 0, block));
+            sum += r * r;
+        }
+        return 10 * std::log10(sum);
+    };
+    const double held = loudness();
+    Watch watch(p.parameter(BG::output));
+    w.press("match");
+    const double freed = loudness();
+    test(found < -1.f && watch.whole(1) && std::abs(p.value(BG::output) - p.engine.view.matched.load() - found) < .4f, "Match off copies the gain it found into Output");
+    if (std::abs(freed - held) > .3) std::cout << "      " << held << " then " << freed << " dB\n";
+    test(std::abs(freed - held) < .3, "And the level does not jump");
+    p.set(BG::match, 1, false);
+    p.set(BG::output, 0, false);
+    s.play(6);
+    w.press("learn");
+    test(p.value(BG::learn) < .5f && p.value(BG::match) < .5f && p.value(BG::output) < -1.f && !w.drawer().isVisible() && !w.part("play").isVisible() &&
+         inside(w.face) && apart(w.face), "Learn off puts away the lessons and Match, and keeps the level");
+    w.press("learn");
+    test(p.value(BG::learn) > .5f && p.value(BG::match) > .5f && w.drawer().isVisible(), "Learn on brings them back");
+    p.set(BG::match, 0, false);
+    p.set(BG::learn, 0, false);
+    w.editor.advance();
+    p.set(BG::learn, 1, false);
+    w.editor.advance();
+    test(p.value(BG::match) < .5f, "A host changing Bandglass Learn leaves Match alone");
+
+    // A host stores 0 dB as a few ten-millionths. Flat must still mean nothing in circuit,
+    // or Match would take seconds to let go of a curve that is no longer there.
+    Desk plain;
+    plain.plugin.setCurrentProgram(6);
+    plain.play(1);
+    plain.plugin.setCurrentProgram(11);
+    bool none = true;
+    for (size_t i = 0; i < BG::bands; ++i) none = none && !BG::shape(plain.plugin.settings(), static_cast<BG::Band>(i)).active;
+    test(none, "Flat through a host's parameters leaves no band in circuit");
+}
+
+void bandLearning() {
+    Desk s;
+    auto& p = s.plugin;
+    Window w(p);
+    p.setCurrentProgram(1);
+    p.set(BG::output, 2.5f, false);
+    w.editor.advance();
+    const auto mine = p.settings();
+    w.press("spine");
+    auto& drawer = w.drawer();
+    test(drawer.isOpen() && drawer.page() == -1 && inside(w.face) && apart(w.face) && w.part("scope").getWidth() >= 640, "The open notebook leaves the Bandglass picture 640 wide");
+    // What each page promises, read back from the engine after its button is pressed.
+    const auto check = [&](int lesson, const BG::Settings& now) {
+        const auto shape = [&](BG::Band b) { return BG::shape(now, b); };
+        int count = 0;
+        for (int b = 0; b < 7; ++b) {
+            // The host's own rounding can leave a gain a millionth of a decibel from zero.
+            const auto x = shape(static_cast<BG::Band>(b));
+            count += x.active && (b == 0 || b == 6 || std::abs(x.gainDb) > .04f);
+        }
+        const auto is = [](float a, float b) { return std::abs(a - b) < .01f * std::max(1.f, std::abs(b)); };
+        const auto bell = [&](BG::Band b, float hz, float db, float q) { const auto x = shape(b); return x.active && is(x.hz, hz) && is(x.gainDb, db) && is(x.q, q); };
+        const bool plain = juce::roundToInt(now[BG::type]) == BG::clean && now[BG::listen] < .5f && now[BG::solo] < .5f && std::abs(now[BG::output]) < .01f &&
+                           (now[BG::match] > .5f) == (lesson != 2) && count == 1;
+        switch (lesson) {
+            case 1: return plain && bell(BG::bellMid, 1000, 9, 1);
+            case 2: return plain && shape(BG::shelfHigh).active && is(shape(BG::shelfHigh).gainDb, 9);
+            case 3: return plain && bell(BG::bellLow, 150, 10, 8);
+            case 4: return plain && shape(BG::cutLow).active && is(shape(BG::cutLow).hz, 40);
+            case 5: return plain && bell(BG::bellLow, 300, -4, 1);
+            case 6: return plain && bell(BG::bellHigh, 3400, 4, 1) && is(now[BG::highShelf], 10000) && is(now[BG::highShelfGain], 4);
+            case 7: return plain && bell(BG::bellMid, 1000, 6, .5f);
+            case 8: return plain && bell(BG::bellHigh, 5000, 6, 1) && is(now[BG::highShelf], 5000) && is(now[BG::highShelfGain], 6);
+            case 9: return plain && bell(BG::bellMid, 1000, 4, 2);
+            case 10: return plain && bell(BG::bellMid, 2500, -4, 1);
+            default: return false;
+        }
+    };
+    const std::array<int, 10> hands {3, 5, 2, 0, 2, 4, 3, 4, 3, 3};
+    bool fits = true, promises = true, gestures = true;
+    for (int i = 0; i < bandglass::Plugin::lessonCount; ++i) {
+        if (i == 0) w.press("lesson1");
+        else w.press("forward");
+        const bool fit = drawer.page() == i && drawer.fits() && inside(w.face) && apart(w.face);
+        if (!fit) std::cout << "      lesson " << i + 1 << " does not fit\n";
+        fits = fits && fit;
+        if (i == 10) break;
+        s.play(1.5f); // with sound measured, so that Match has something to hand over if it wrongly tries
+        // From the worst place a learner could have left things.
+        for (size_t k = 0; k < BG::count; ++k) if (k != BG::learn && k != BG::source) p.set(k, p.specs[k].high, false);
+        Watch watch(p.parameter(BG::lowShelfGain));
+        w.press("setUp");
+        const bool good = check(i + 1, p.settings()) && p.selected.load() == hands[size_t(i)];
+        if (!good) std::cout << "      lesson " << i + 1 << " is not set as described\n";
+        promises = promises && good;
+        gestures = gestures && watch.whole(1);
+    }
+    test(fits, "All eleven Bandglass lessons fit their page");
+    test(promises && gestures, "Set it up does what each lesson says, with gestures, and hands over the right band");
+    {
+        // Lessons 7 and 9 quote what the engine does.
+        auto v = BG::presets[11].values;
+        const auto given = [&](float type, float gain, float q) { v[BG::type] = type; v[BG::midGain] = gain; v[BG::midQ] = q; return BG::shape(v, BG::bellMid).q; };
+        test(given(BG::console, 12, 2) > given(BG::console, 4, 2) * 1.8f && given(BG::passive, 4, 12) < .9f && std::abs(given(BG::clean, 12, 2) - 2.f) < .001f,
+             "Lesson 9: Console narrows as it rises and Passive stays broad");
+    }
+    test(w.part("putBack").isVisible(), "The way back is on show after a lesson has moved the knobs");
+    // The first lesson above was pressed after every knob had been thrown to its top, so start again for this one.
+    w.press("putBack");
+    test(!w.part("putBack").isVisible() && !p.kept.has_value(), "It goes when it has been used");
+    for (size_t i = 0; i < BG::count; ++i) p.set(i, mine[i], false);
+    w.press("contents");
+    w.press("lesson3");
+    w.press("setUp");
+    w.press("forward");
+    w.press("setUp");
+    w.press("putBack");
+    bool back = true;
+    for (size_t i = 0; i < BG::count; ++i) back = back && std::abs(p.value(i) - mine[i]) < .001f;
+    test(back, "My settings back undoes two lessons in a row");
+    w.press("back");
+    w.press("band6");
+    p.level.store(2);
+    p.asked.store(7);
+    p.right.store(5);
+    p.streak.store(1);
+    juce::MemoryBlock state;
+    p.getStateInformation(state);
+    bandglass::Plugin copy;
+    copy.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    Window again(copy);
+    test(again.drawer().isOpen() && again.drawer().page() == 2 && copy.selected.load() == 5 && dial(again, BG::highShelfGain).isVisible() &&
+         copy.level.load() == 2 && copy.asked.load() == 7 && copy.right.load() == 5 && copy.streak.load() == 1,
+         "A reopened Bandglass session finds the page, the band and the score");
+    auto old = p.snapshot();
+    old->removeChildElement(old->getChildByName("GuidedEars"), true);
+    old->removeChildElement(old->getChildByName("Desk"), true);
+    bandglass::Plugin earlier;
+    test(earlier.restore(*old, false) && !earlier.drawerOpen.load() && earlier.selected.load() == 3, "A Bandglass state without a bookmark still loads");
+    w.press("contents");
+    w.press("spine");
+    test(!drawer.isOpen() && apart(w.face) && inside(w.face), "The spine closes the Bandglass notebook");
+}
+
+// How much louder a tone comes out than it went in, through the whole processor.
+float through(bandglass::Plugin& p, float hz) {
+    Buffer audio(2, block);
+    juce::MidiBuffer midi;
+    double in = 0, sum = 0;
+    for (int at = 0; at < sr; at += block) {
+        for (int i = 0; i < block; ++i)
+            for (int ch = 0; ch < 2; ++ch) audio.setSample(ch, i, .1f * float(std::sin(2 * std::numbers::pi * double(hz) * (at + i) / sr)));
+        const double dry = double(audio.getRMSLevel(0, 0, block));
+        p.processBlock(audio, midi);
+        const double wet = double(audio.getRMSLevel(0, 0, block));
+        if (at > sr / 2) { in += dry * dry; sum += wet * wet; }
+    }
+    return float(10 * std::log10(sum / in));
+}
+// The settings, and nothing else, are what is heard.
+bool honest(bandglass::Plugin& p, bool expected = true) {
+    p.set(BG::match, 0, false);
+    p.set(BG::source, 0, false);
+    p.set(BG::listen, 0, false);
+    bool ok = true;
+    for (const float hz : {126.f, 500.f, 1000.f, 2000.f, 8000.f}) {
+        const float want = BG::response(p.settings(), hz) + p.value(BG::output), got = through(p, hz);
+        if (std::abs(want - got) > .2f) {
+            if (expected) std::cout << "      " << hz << " Hz: " << got << " for " << want << " dB\n";
+            ok = false;
+        }
+    }
+    return ok;
+}
+
+// Where a frequency is on the glass, read from the two dots whose settings are known.
+float across(Window& w, bandglass::Plugin& p, float hz) {
+    const auto a = dot(w, 3), b = dot(w, 1);
+    const float f = p.value(BG::midFreq), g = p.value(BG::lowShelf);
+    return a.x + (b.x - a.x) * std::log(hz / f) / std::log(g / f);
+}
+
+void blindCheck() {
+    Desk s;
+    auto& p = s.plugin;
+    p.seed.store(11);
+    Window w(p);
+    p.setCurrentProgram(1);
+    p.set(BG::listen, BG::hearDelta, false);
+    p.set(BG::match, 0, false);
+    s.play(3);
+    settle(w.editor);
+    auto& scope = w.part("scope");
+    const auto area = w.face.getLocalArea(&scope, scope.getLocalBounds()).withTrimmedTop(24).withTrimmedBottom(42);
+    const auto mine = p.settings();
+    const float at125 = across(w, p, 125), at8k = across(w, p, 8000);
+    const auto place = [&](float hz) { return at125 + (at8k - at125) * std::log(hz / 125.f) / std::log(64.f); };
+    const auto guess = [&](float hz) { click(w, scope, {place(hz), 120}); };
+    // What is really playing, found by listening: the candidate that stands out most between Output and Dry.
+    const auto hear = [&](std::initializer_list<float> from) {
+        float best = 0, most = -1;
+        std::array<float, 32> gains {};
+        size_t n = 0;
+        float mean = 0;
+        for (const float hz : from) { gains[n] = through(p, hz); mean += gains[n++]; }
+        mean /= float(n);
+        n = 0;
+        for (const float hz : from) { if (const float d = std::abs(gains[n++] - mean); d > most) { most = d; best = hz; } }
+        return best;
+    };
+    w.press("play");
+    test(p.value(BG::listen) < .5f && p.value(BG::match) > .5f && w.part("stop").isVisible() && !w.part("play").isEnabled(), "A blind round starts on Output with Match on");
+    bool aside = true;
+    for (size_t i = 0; i < 25; ++i) if (i != BG::listen && i != BG::match) aside = aside && std::abs(p.value(i) - mine[i]) < .001f;
+    test(aside, "The round moves none of the user's bands");
+    test(!w.part("type").isEnabled() && !w.part("match").isEnabled() && !w.part("lowCut").isEnabled() && !w.part("midFreq").isVisible() && w.part("listen").isEnabled() &&
+         inside(w.face) && apart(w.face), "The equaliser's controls step aside and Listen stays");
+    juce::MemoryBlock state;
+    p.getStateInformation(state);
+    {
+        bandglass::Plugin saved;
+        saved.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+        test(std::abs(saved.value(BG::listen) - float(BG::hearDelta)) < .01f && saved.value(BG::match) < .5f && saved.value(BG::source) < .5f,
+             "A session saved during a round keeps the user's own switches");
+    }
+    const auto still = p.settings();
+    drag(w, scope, {place(1000), 120}, {30, 20}); // this lands as a guess, never as a move
+    test(still == p.settings() && p.asked.load() == 1, "The dots are out of reach during a round");
+    w.press("next round");
+    settle(w.editor);
+    // Settle the sound, then hold the picture beside one with another answer: they must be the same.
+    s.play(1);
+    settle(w.editor);
+    const auto covered = render(w.editor);
+    {
+        for (auto& level : p.engine.view.out) level.store(-20.f);
+        for (int i = 0; i < 3; ++i) w.editor.advance();
+        test(same(covered, render(w.editor), area), "The covered picture gives nothing away");
+    }
+    p.set(BG::match, 0, false); // single tones would lead it a dance; Stop puts it back in any case
+    const float first = hear({125, 500, 2000, 8000});
+    const int before = p.right.load(), tries = p.asked.load();
+    guess(first);
+    test(p.right.load() == before + 1 && p.asked.load() == tries + 1 && p.streak.load() == 1, "The place that sounds boosted is the right answer");
+    settle(w.editor);
+    test(!same(covered, render(w.editor), area), "The answer uncovers the bell");
+    guess(125);
+    test(p.asked.load() == tries + 1, "A second click after the answer counts for nothing");
+    w.press("next round");
+    const float second = hear({125, 500, 2000, 8000});
+    test(std::abs(second - first) > 1.f, "The next question is a different one");
+    guess(second < 1000 ? 8000 : 125);
+    test(p.right.load() == before + 1 && p.asked.load() == tries + 2 && p.streak.load() == 0 && p.level.load() == 0, "A wrong answer ends the streak and takes nothing else away");
+    for (int i = 0; i < 3; ++i) {
+        w.press("next round");
+        guess(hear({125, 500, 2000, 8000}));
+    }
+    test(p.streak.load() == 3 && p.level.load() == 0, "Three in a row are counted");
+    w.press("next round");
+    test(p.level.load() == 1 && p.asked.load() == 0, "And the next question is one level up");
+    const float octave = hear({125, 250, 500, 1000, 2000, 4000, 8000});
+    guess(octave * 1.36f); // 0.44 of an octave
+    test(p.right.load() == 1, "On level 2 nearly half an octave out still counts");
+    w.press("next round");
+    guess(hear({125, 250, 500, 1000, 2000, 4000, 8000}) * 1.5f); // 0.58
+    test(p.right.load() == 1 && p.asked.load() == 2, "And more than half does not");
+    w.press("level");
+    w.press("level");
+    test(p.level.load() == 3 && p.asked.load() == 0, "Level steps through the levels and starts the score again");
+    p.set(BG::match, 0, false);
+    // A guess on each side of the tolerance, wherever the hidden band is, and both signs of gain turn up.
+    bool cuts = false, boosts = false, fair = true;
+    for (int i = 0; i < 12; ++i) {
+        float centre = 0, most = 0, level = 0;
+        std::array<float, 21> gains {};
+        for (size_t k = 0; k < 21; ++k) gains[k] = through(p, 1000.f * std::exp2((float(k) - 10.f) / 3.f));
+        auto sorted = gains;
+        std::sort(sorted.begin(), sorted.end());
+        for (size_t k = 0; k < 21; ++k)
+            if (const float d = gains[k] - sorted[10]; std::abs(d) > most) { most = std::abs(d); level = d; centre = 1000.f * std::exp2((float(k) - 10.f) / 3.f); }
+        (level > 0 ? boosts : cuts) = true;
+        const int was = p.right.load();
+        const bool inside3 = i % 2 == 0;
+        guess(centre * std::exp2((centre > 1000 ? -1.f : 1.f) * (inside3 ? .28f : .42f)));
+        const bool good = p.right.load() == was + (inside3 ? 1 : 0);
+        if (!good) std::cout << "      " << centre << " Hz at " << level << " dB\n";
+        fair = fair && good;
+        w.press("next round");
+    }
+    test(cuts && boosts, "Level 4 asks about cuts as well as boosts");
+    test(fair, "Levels 3 and 4 allow a third of an octave and no more");
+    test(p.level.load() == 3, "There is nothing above level 4");
+    w.press("Dry");
+    test(std::abs(through(p, 1000)) < .05f && w.part("stop").isVisible(), "Dry takes the hidden band away and the round goes on");
+    w.press("stop");
+    bool restored = true;
+    for (size_t i = 0; i < BG::count; ++i) {
+        const bool good = std::abs(p.value(i) - mine[i]) < .001f;
+        if (!good) std::cout << "      " << p.specs[i].id << " is " << p.value(i) << ", was " << mine[i] << '\n';
+        restored = restored && good;
+    }
+    test(restored && !w.part("stop").isVisible() && w.part("type").isEnabled() && w.part("lowCut").isEnabled(), "Stop gives back every switch");
+    test(honest(p), "After Stop, the sound is the user's own settings");
+
+    const auto starts = [&](Window& at) { at.press("play"); s.play(.3f); };
+    {
+        auto brief = std::make_unique<Window>(p);
+        starts(*brief);
+        test(!honest(p, false), "While a round runs, the hidden band is what is heard");
+        brief.reset();
+    }
+    test(honest(p), "Closing the window in the middle of a round removes the hidden band");
+    {
+        auto brief = std::make_unique<Window>(p);
+        starts(*brief);
+        click(*brief, brief->part("scope"), {300, 120});
+        brief.reset();
+    }
+    test(honest(p), "So does closing it after an answer");
+    starts(w);
+    w.press("learn");
+    test(!w.part("stop").isVisible() && honest(p), "Learn off ends a round");
+    w.press("learn");
+    starts(w);
+    p.setCurrentProgram(4);
+    w.editor.advance();
+    test(!w.part("stop").isVisible() && honest(p), "Choosing a preset ends a round");
+    starts(w);
+    p.set(BG::source, 1, false);
+    p.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    w.editor.advance();
+    test(!w.part("stop").isVisible() && std::abs(p.value(BG::listen) - float(BG::hearDelta)) < .01f && p.value(BG::source) < .5f, "A restored session ends a round and keeps its own switches");
+    test(honest(p), "And sounds like itself");
+    starts(w);
+    p.releaseResources();
+    p.prepareToPlay(sr, block);
+    for (int i = 0; i < 40; ++i) { s.play(.02f); w.editor.advance(); }
+    test(!honest(p, false), "A host that resets the engine does not lose the round");
+    w.press("stop");
+    test(honest(p), "And Stop still ends it");
+
+    Quiet q;
+    q.plugin.seed.store(3);
+    Window silent(q.plugin);
+    q.play(1);
+    settle(silent.editor);
+    silent.press("play");
+    auto& next = dynamic_cast<juce::Button&>(silent.part("next round"));
+    test(next.getButtonText() == "Use noise" && next.isEnabled(), "With nothing playing, a round offers pink noise");
+    silent.press("next round");
+    q.heard = 0;
+    q.play(1);
+    settle(silent.editor);
+    test(q.plugin.value(BG::source) > .5f && q.heard > .01f && next.getButtonText() == "Next" && !next.isEnabled(), "And plays it");
+    silent.press("stop");
+    test(q.plugin.value(BG::source) < .5f, "Stop puts the source back");
+    silent.press("spine");
+    silent.press("lesson11");
+    silent.press("setUp");
+    test(silent.part("stop").isVisible() && apart(silent.face) && inside(silent.face), "The last lesson starts a round with the notebook open");
+}
+
+void bandAlbum() {
+    if (out == File{}) return;
+    Desk s;
+    auto& p = s.plugin;
+    p.seed.store(5);
+    Window w(p);
+    const auto photo = [&](const String& name, int width = 1000, float pixels = 1.f) {
+        // Sound and picture together, as in a session, so the spectrum is caught in motion.
+        takePhoto(w.editor, "Bandglass" + name, width, pixels, [&] {
+            for (int i = 0; i < 40; ++i) { s.play(1.f / 60.f); w.editor.advance(); }
+        });
+    };
+    takePhoto(w.editor, "Bandglass-silent");
+    const auto listen = [&] { s.at = 0; s.play(6.35f); };
+    const auto curve = [&] {
+        p.setCurrentProgram(1);
+        for (const auto& [i, v] : std::array<std::pair<size_t, float>, 12> {{{BG::lowCut, 55}, {BG::lowShelf, 110}, {BG::lowShelfGain, 3}, {BG::lowFreq, 280}, {BG::lowGain, -5.5f},
+                 {BG::lowQ, 1.4f}, {BG::midFreq, 1100}, {BG::midGain, 3.5f}, {BG::highFreq, 3400}, {BG::highGain, -3}, {BG::highShelfGain, 5}, {BG::highShelf, 9000}}})
+            p.set(i, v, false);
+        w.press("band3");
+    };
+    curve();
+    listen();
+    photo("-small", 750);
+    photo("-large", 1400);
+    photo("-retina", 1000, 2.f);
+    listen();
+    photo("");
+    p.setCurrentProgram(0);
+    p.set(BG::midQ, 2, false);
+    p.set(BG::midGain, 9, false);
+    for (const auto* name : {"Clean", "Console", "Passive"}) {
+        w.press(name);
+        listen();
+        photo("-type-" + String(name).toLowerCase());
+    }
+    curve();
+    w.press("Delta");
+    listen();
+    photo("-delta");
+    w.press("Dry");
+    listen();
+    photo("-dry");
+    w.press("Output");
+    w.press("band4");
+    w.press("solo");
+    listen();
+    photo("-solo");
+    w.press("solo");
+    p.set(BG::source, 1, false);
+    listen();
+    photo("-noise");
+    p.set(BG::source, 0, false);
+    w.press("band1");
+    listen();
+    photo("-cut");
+    p.setCurrentProgram(11);
+    listen();
+    photo("-flat");
+    curve();
+    w.press("spine");
+    listen();
+    photo("-lessons");
+    photo("-lessons-small", 750);
+    for (int i = 1; i <= 10; ++i) {
+        w.press("contents");
+        w.press("lesson" + String(i));
+        w.press("setUp");
+        listen();
+        photo("-lesson-" + String(i).paddedLeft('0', 2));
+        if (i == 6) photo("-lesson-small", 750);
+    }
+    w.press("contents");
+    w.press("lesson11");
+    listen();
+    w.press("setUp");
+    listen();
+    photo("-lesson-11");
+    w.press("stop");
+    w.press("spine");
+    p.level.store(1);
+    w.press("play");
+    listen();
+    auto& scope = w.part("scope");
+    settle(w.editor);
+    scope.mouseMove(mouse(scope, 300, 120));
+    photo("-quiz");
+    photo("-quiz-small", 750);
+    click(w, scope, {430, 120});
+    listen();
+    photo("-quiz-reveal");
+    photo("-quiz-reveal-small", 750);
+    w.press("stop");
+    p.level.store(0);
+    w.press("play");
+    listen();
+    photo("-quiz-first");
+    w.press("stop");
+    curve();
+    w.press("band4");
+    settle(w.editor);
+    const auto at = dot(w, 3);
+    scope.mouseMove(mouse(scope, at.x, at.y));
+    scope.mouseDown(pull(scope, at, at));
+    scope.mouseDrag(pull(scope, at, at + juce::Point<float>(20, -30)));
+    listen();
+    photo("-dragging");
+    scope.mouseUp(pull(scope, at, at));
+    scope.mouseExit(mouse(scope, 0, 0));
+    w.press("learn");
+    curve();
+    listen();
+    photo("-plain");
+    photo("-plain-small", 750);
+}
+
 void host(const File& file) {
     juce::AudioPluginFormatManager manager;
     auto vst = std::make_unique<juce::VST3PluginFormat>();
@@ -1006,6 +1891,8 @@ int main(int argc, char** argv) {
         roomglass::Plugin space;
         generic(press);
         generic(space);
+        bandglass::Plugin bands;
+        generic(bands);
     }
     switches();
     scopeCheck();
@@ -1019,5 +1906,12 @@ int main(int argc, char** argv) {
     roomLearning();
     lessonFacts();
     roomAlbum();
+    bandControls();
+    dotsCheck();
+    bandPictures();
+    matchCheck();
+    bandLearning();
+    blindCheck();
+    bandAlbum();
     return result();
 }
