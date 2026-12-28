@@ -93,6 +93,7 @@ public:
         std::vector<float> left, right;        // the same length
         float rate = 0;                        // the rate it was resampled to
         Analysis whole;                        // of the whole clip
+        std::vector<double> energy;            // cumulative stereo K-weighted energy at 10 ms boundaries, for loop matching
         size_t size() const noexcept { return left.size(); }
     };
     // Resamples a decoded file to the session rate and measures it. Mono files give `right`
@@ -149,7 +150,12 @@ public:
     void publish() noexcept {}
 
 private:
-    float rate = 48000;
+    struct State;
+    struct Destroy { void operator()(State*) const noexcept; };
+    static State* create();
+    std::unique_ptr<State, Destroy> state {create()};
+    std::array<std::atomic<const Clip*>, slots> offered {};
+    void takeOffers() noexcept;
 };
 
 } // namespace spyglass
