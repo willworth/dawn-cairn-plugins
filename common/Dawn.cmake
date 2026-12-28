@@ -1,7 +1,9 @@
 # One bundle identity per instrument. This helper never copies builds into a DAW
 # unless the existing, opt-in INSTALL_AFTER_BUILD flag is set.
+# A fourth argument of `audio` makes a plain insert effect that takes no MIDI.
 function(dawn_plugin product code kind)
     string(TOLOWER "${product}" slug)
+    set(midi TRUE)
     if(kind STREQUAL "instrument")
         set(synth TRUE)
         set(au kAudioUnitType_MusicDevice)
@@ -12,6 +14,10 @@ function(dawn_plugin product code kind)
         set(vst Fx ${kind})
         set(input MICROPHONE_PERMISSION_ENABLED TRUE MICROPHONE_PERMISSION_TEXT
             "${product} uses the audio input you choose to process your instrument, voice or taps.")
+        if("${ARGN}" STREQUAL "audio")
+            set(au kAudioUnitType_Effect)
+            set(midi FALSE)
+        endif()
     endif()
 
     juce_add_plugin(${product}
@@ -20,7 +26,7 @@ function(dawn_plugin product code kind)
         COMPANY_COPYRIGHT "Copyright 2026 Will Worth"
         BUNDLE_ID "music.willworth.${slug}"
         IS_SYNTH ${synth}
-        NEEDS_MIDI_INPUT TRUE
+        NEEDS_MIDI_INPUT ${midi}
         NEEDS_MIDI_OUTPUT FALSE
         IS_MIDI_EFFECT FALSE
         EDITOR_WANTS_KEYBOARD_FOCUS FALSE

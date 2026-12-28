@@ -37,6 +37,11 @@ String display(const Control& spec, float x) {
         case Unit::factor: return String(x, 2) + "x";
         case Unit::toggle: return x >= .5f ? "On" : "Off";
         case Unit::choice: return labels(spec)[juce::roundToInt(x)];
+        case Unit::fine:
+            if (x >= 1000) return String(x * .001f, 2) + " s";
+            return (x < 1 ? String(x, 2) : x < 10 ? String(x, 1) : String(juce::roundToInt(x))) + " ms";
+        case Unit::metres: return String(x, 1) + " m";
+        case Unit::freq: return x >= 1000 ? String(x * .001f, x >= 10000 ? 1 : 2) + " kHz" : String(juce::roundToInt(x)) + " Hz";
     }
     return {};
 }
@@ -45,7 +50,8 @@ float parse(const Control& spec, const String& s) {
     const auto text = s.trim().toLowerCase();
     float x = text.getFloatValue();
     if (spec.unit == Unit::percent) x *= .01f;
-    if (spec.unit == Unit::ms && text.endsWithChar('s') && !text.endsWith("ms")) x *= 1000.f;
+    if ((spec.unit == Unit::ms || spec.unit == Unit::fine) && text.endsWithChar('s') && !text.endsWith("ms")) x *= 1000.f;
+    if (spec.unit == Unit::freq && text.containsChar('k')) x *= 1000.f;
     return spec.clamp(x, spec.low);
 }
 

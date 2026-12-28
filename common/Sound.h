@@ -75,7 +75,8 @@ struct Mode {
     }
 };
 
-enum class Unit { percent, db, ms, seconds, hz, factor, toggle, choice };
+// fine: milliseconds that keep their decimals below 10 ms. freq: audio frequencies, shown in Hz or kHz.
+enum class Unit { percent, db, ms, seconds, hz, factor, toggle, choice, fine, metres, freq };
 struct Control {
     const char* id;
     const char* name;

@@ -58,6 +58,9 @@ public:
     Processor() : ProcessorBase(Engine::instrument, Engine::name, Engine::controls, Engine::presets[0].values) {}
     using ProcessorBase::processBlock;
 
+    // A mixing effect declares `audioOnly` and is then offered to hosts as a plain insert.
+    static constexpr bool audioOnly = requires { Engine::audioOnly; };
+    bool acceptsMidi() const override { return !audioOnly; }
     double getTailLengthSeconds() const override { return Engine::tail; }
     int getNumPrograms() override { return static_cast<int>(Engine::presets.size()); }
     const juce::String getProgramName(int index) override {

@@ -26,5 +26,7 @@ include(common/Dawn.cmake)
 add_subdirectory(tintype)
 add_subdirectory(afterword)
 add_subdirectory(patter)
+add_subdirectory(pressglass)
+add_subdirectory(roomglass)
 
 add_subdirectory(common/tests)
