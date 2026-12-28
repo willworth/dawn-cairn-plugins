@@ -65,6 +65,12 @@ public:
     void status(String message, int frames = 100);
     virtual void refresh() = 0;
     virtual void draw(Graphics&) = 0;
+    // A face with a moving picture can ask for more frames. animate() runs on every
+    // frame; everything else (meters, help line, refresh) keeps its 30 a second.
+    virtual int framesPerSecond() const { return 30; }
+    virtual void animate() {}
+    // An area some child always paints solid. A repaint wholly inside it skips the face underneath.
+    virtual Rect covered() const { return {}; }
 
 protected:
     using Button = juce::TextButton;
@@ -112,11 +118,15 @@ public:
     ~Editor() override;
     void resized() override;
     void paint(Graphics& g) override { g.fillAll(linen); }
-    void advance() { face->advance(); }
+    void advance() { face->animate(); face->advance(); }
     Face& getFace() { return *face; }
 private:
-    void timerCallback() override { advance(); }
+    void timerCallback() override {
+        if (++frame % std::max(1, face->framesPerSecond() / 30) == 0) advance();
+        else face->animate();
+    }
     std::unique_ptr<Face> face;
+    int frame = 0;
     juce::TooltipWindow tips {this, 680};
 };
 } // namespace dawn::ui

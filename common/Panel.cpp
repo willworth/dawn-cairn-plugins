@@ -431,6 +431,7 @@ void Face::header(Graphics& g) {
 }
 
 void Face::paint(Graphics& g) {
+    if (covered().contains(g.getClipBounds())) return;
     g.fillAll(linen);
     g.setTiledImageFill(texture, 0, 0, 1);
     g.fillRect(getLocalBounds());
@@ -469,7 +470,7 @@ Editor::Editor(ProcessorBase& processorIn, std::unique_ptr<Face> f)
     if (auto* c = getConstrainer()) c->setFixedAspectRatio(double(Face::width) / Face::height);
     setSize(Face::width, Face::height);
     face->advance();
-    startTimerHz(30);
+    startTimerHz(face->framesPerSecond());
 }
 Editor::~Editor() { stopTimer(); }
 void Editor::resized() {
