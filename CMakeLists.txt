@@ -28,5 +28,6 @@ add_subdirectory(afterword)
 add_subdirectory(patter)
 add_subdirectory(pressglass)
 add_subdirectory(roomglass)
+add_subdirectory(bandglass)
 
 add_subdirectory(common/tests)

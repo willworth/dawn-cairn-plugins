@@ -41,6 +41,7 @@ String display(const Control& spec, float x) {
             if (x >= 1000) return String(x * .001f, 2) + " s";
             return (x < 1 ? String(x, 2) : x < 10 ? String(x, 1) : String(juce::roundToInt(x))) + " ms";
         case Unit::metres: return String(x, 1) + " m";
+        case Unit::number: return String(x, 2);
         case Unit::freq: return x >= 1000 ? String(x * .001f, x >= 10000 ? 1 : 2) + " kHz" : String(juce::roundToInt(x)) + " Hz";
     }
     return {};

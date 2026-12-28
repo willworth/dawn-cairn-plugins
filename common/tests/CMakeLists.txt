@@ -19,7 +19,8 @@ add_executable(glass_lab
     GlassLab.cpp
     ../Processor.cpp ../Panel.cpp
     ../../pressglass/Source/Pressglass.cpp ../../pressglass/Source/Panel.cpp
-    ../../roomglass/Source/Roomglass.cpp ../../roomglass/Source/Panel.cpp)
+    ../../roomglass/Source/Roomglass.cpp ../../roomglass/Source/Panel.cpp
+    ../../bandglass/Source/Bandglass.cpp ../../bandglass/Source/Panel.cpp)
 target_include_directories(glass_lab PRIVATE .. ../..)
 target_compile_definitions(glass_lab PRIVATE DAWN_LAB=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
     JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0)
