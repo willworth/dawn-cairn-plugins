@@ -107,7 +107,10 @@ public:
     // The plugin owns every clip and the engine only borrows it. `offer` may be called from
     // any thread; null empties the slot. The audio thread takes the offer up at its next
     // update(), prepare() or reset() and shows what it is using in `view.held`. The owner
-    // keeps a clip alive until `held` for that slot shows a different one.
+    // keeps a clip alive until two things are true: `held` for that slot shows a different
+    // one, and every host call that was running when the replacement was offered has
+    // returned. The second matters because such a call may have taken the old offer up
+    // and not have shown it yet. Records.cpp does exactly this.
     // A clip made for another sample rate is treated as an empty slot.
     void offer(size_t slot, const Clip*) noexcept;
 
