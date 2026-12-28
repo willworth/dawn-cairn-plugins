@@ -154,5 +154,9 @@ struct Meter {
     float read() noexcept { return level.exchange(0.f, std::memory_order_relaxed); }
 };
 
-struct Transport { double bpm = 0; }; // zero means the host did not supply a tempo
+struct Transport {
+    double bpm = 0;        // zero means the host did not supply a tempo
+    bool playing = true;   // false only when the host says its transport is stopped
+    bool offline = false;  // the host is rendering faster or slower than real time, as in a bounce
+};
 } // namespace dawn

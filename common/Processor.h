@@ -105,6 +105,11 @@ public:
                 if (auto info = playHead->getPosition())
                     if (auto bpm = info->getBpm()) time.bpm = *bpm;
         }
+        if constexpr (requires { Engine::usesTransport; }) {
+            time.offline = isNonRealtime();
+            if (auto* playHead = getPlayHead())
+                if (auto info = playHead->getPosition()) time.playing = info->getIsPlaying();
+        }
         engine.update(settings(), time);
         Event e;
         while (actions.pop(e)) engine.event(e);
