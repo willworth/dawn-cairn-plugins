@@ -8,9 +8,11 @@ add_executable(dawn_lab
     ../../patter/Source/Patter.cpp ../../patter/Source/Midi.cpp ../../patter/Source/Panel.cpp)
 target_include_directories(dawn_lab PRIVATE .. ../..)
 target_compile_definitions(dawn_lab PRIVATE DAWN_LAB=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
-    JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+    JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(dawn_lab PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
 add_test(NAME dawn_sessions COMMAND dawn_lab)
+set_tests_properties(dawn_sessions PROPERTIES FAIL_REGULAR_EXPRESSION
+    "JUCE Assertion failure;Leaked objects detected")
 
 if(APPLE)
     add_executable(dawn_au AudioUnitProbe.cpp)

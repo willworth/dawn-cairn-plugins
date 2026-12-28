@@ -6,6 +6,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <chrono>
+#include <string_view>
 #include <thread>
 
 using namespace check;
@@ -165,7 +166,13 @@ void tintypeCheck() {
         image = plugin.engine.album.read();
         test(plugin.value(TK::usePrint) > .5f && image.valid(), "Real editor file drop produced a playable plate");
         plugin.getStateInformation(stored);
-        test(stored.getSize() < 5000 && !stored.toString().contains(file.getFileName()), "Compact state carries no source name");
+        // The JUCE header contains a binary length, so decoding the entire
+        // memory block as UTF-8 would stop at the first interior zero byte.
+        const std::string_view bytes(static_cast<const char*>(stored.getData()), stored.getSize());
+        test(bytes.size() < 5000 && bytes.find("print=\"") != std::string_view::npos &&
+             bytes.find(file.getFileName().toStdString()) == std::string_view::npos &&
+             bytes.find(file.getParentDirectory().getFullPathName().toStdString()) == std::string_view::npos,
+             "Compact state contains the print without a source name or path");
     }
     tintype::Plugin copy;
     copy.setStateInformation(stored.getData(), static_cast<int>(stored.getSize()));
