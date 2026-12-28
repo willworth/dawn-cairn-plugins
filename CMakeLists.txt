@@ -20,3 +20,11 @@ FetchContent_MakeAvailable(JUCE)
 add_subdirectory(skein)
 add_subdirectory(footboard)
 add_subdirectory(spool)
+
+enable_testing()
+include(common/Dawn.cmake)
+add_subdirectory(tintype)
+add_subdirectory(afterword)
+add_subdirectory(patter)
+
+add_subdirectory(common/tests)

@@ -8,6 +8,9 @@ Free instruments and effects from [Dawn Cairn Studio](https://dawncairn.studio/p
 | [Skein Resonator](skein/) | An effect. Play into it and a harp in your key rings behind you. | [0.3.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/skein-resonator-v0.3.0) |
 | [Footboard](footboard/) | An instrument. Boots, brushes, boxes and tins, kept in time by a swinging pendulum. | [0.2.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/footboard-v0.2.0) |
 | [Spool](spool/) | An effect. Four loops of tape that drift apart, print through onto each other and slowly wear out. | 0.1.0, not released yet |
+| [Tintype](tintype/) | An instrument. Turn the ring of a cup, a voice or a guitar harmonic into a keyboard. | 0.1.0, unreleased |
+| [Afterword](afterword/) | An effect. The end of a phrase answers backwards in the gap before you play again. | 0.1.0, unreleased |
+| [Patter](patter/) | An effect. Tap the rhythm first, try different metres afterwards and drag the result out as MIDI. | 0.1.0, unreleased |
 
 These are early versions for Apple Silicon Macs on macOS 13 or later, as VST3, AU and standalone apps. There is no Windows or Intel build yet.
 
@@ -27,6 +30,26 @@ cmake --build build --parallel
 Add `-DINSTALL_AFTER_BUILD=ON` to copy the plugins into `~/Library/Audio/Plug-Ins`. `scripts/package.sh dist footboard` builds and zips one plugin for download.
 
 Each plugin has its own releases, tagged with its name and version, such as `skein-v0.3.0`.
+
+## Hearing and testing the three new plugins
+
+These commands run offline from the project root. They use the Release build above and leave the system plugin folders alone.
+
+```sh
+ctest --test-dir build --output-on-failure
+./build/common/tests/dawn_lab --listen build/listen --out build/screenshots \
+  --vst3 build/tintype/Tintype_artefacts/Release/VST3/Tintype.vst3 \
+  --vst3 build/afterword/Afterword_artefacts/Release/VST3/Afterword.vst3 \
+  --vst3 build/patter/Patter_artefacts/Release/VST3/Patter.vst3
+./build/common/tests/dawn_au \
+  build/tintype/Tintype_artefacts/Release/AU/Tintype.component \
+  build/afterword/Afterword_artefacts/Release/AU/Afterword.component \
+  build/patter/Patter_artefacts/Release/AU/Patter.component
+```
+
+In `build/listen`, play **First listen.wav**. A pen tap from Patter becomes a Tintype keyboard. Afterword picks up the end of those keys. The folder also contains the separate examples, all three presets, the original tap and the same performance as two MIDI files. Use the three dots beside the preset name to open a preset.
+
+The lab checks editor gestures, imported sounds, preset recall and MIDI files. It also opens each supplied VST3 by path. The AU test registers the supplied factories only inside the test process. Both exercise mono and stereo routing without an audio device.
 
 ## Licence
 

@@ -17,7 +17,6 @@ build="${BUILD_DIR:-build}"
 options=(-DCMAKE_BUILD_TYPE=Release -DINSTALL_AFTER_BUILD=OFF -DCMAKE_OSX_ARCHITECTURES=arm64)
 [ -z "${JUCE_DIR:-}" ] || options+=("-DFETCHCONTENT_SOURCE_DIR_JUCE=$JUCE_DIR")
 cmake -S . -B "$build" -G Ninja "${options[@]}"
-cmake --build "$build" --parallel
 
 juce=$(sed -n 's/^JUCE_SOURCE_DIR:STATIC=//p' "$build/CMakeCache.txt")
 mkdir -p "$out"
@@ -43,6 +42,8 @@ notices() { # licence texts for the code compiled into each plugin
 
 package() { # source folder, CMake target, product name, file name
   [[ "$wanted" =~ ^\ *$ || "$wanted" == *" $4 "* ]] || return 0
+  # Building one product should not compile every other plugin and test host.
+  cmake --build "$build" --target "${2}_All" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
   local built="$build/$1/$2_artefacts/Release" name="$3" version bundle got
   version=$(sed -n 's/^project([A-Za-z]* VERSION \([0-9.]*\).*/\1/p' "$1/CMakeLists.txt")
   local folder="$out/$name $version" zip="$4-$version-macos-arm64.zip"
@@ -72,5 +73,8 @@ package skein Skein "Skein" skein
 package skein SkeinResonator "Skein Resonator" skein-resonator
 package footboard Footboard "Footboard" footboard
 package spool Spool "Spool" spool
+package tintype Tintype "Tintype" tintype
+package afterword Afterword "Afterword" afterword
+package patter Patter "Patter" patter
 [ -f "$out/SHA256SUMS" ] || { echo "No plugin matched:$wanted" >&2; exit 1; }
 cat "$out/SHA256SUMS"

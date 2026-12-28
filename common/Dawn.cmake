@@ -1,0 +1,50 @@
+# One bundle identity per instrument. This helper never copies builds into a DAW
+# unless the existing, opt-in INSTALL_AFTER_BUILD flag is set.
+function(dawn_plugin product code kind)
+    string(TOLOWER "${product}" slug)
+    if(kind STREQUAL "instrument")
+        set(synth TRUE)
+        set(au kAudioUnitType_MusicDevice)
+        set(vst Instrument Synth)
+    else()
+        set(synth FALSE)
+        set(au kAudioUnitType_MusicEffect)
+        set(vst Fx ${kind})
+        set(input MICROPHONE_PERMISSION_ENABLED TRUE MICROPHONE_PERMISSION_TEXT
+            "${product} uses the audio input you choose to process your instrument, voice or taps.")
+    endif()
+
+    juce_add_plugin(${product}
+        COMPANY_NAME "Will Worth"
+        COMPANY_WEBSITE "https://dawncairn.studio"
+        COMPANY_COPYRIGHT "Copyright 2026 Will Worth"
+        BUNDLE_ID "music.willworth.${slug}"
+        IS_SYNTH ${synth}
+        NEEDS_MIDI_INPUT TRUE
+        NEEDS_MIDI_OUTPUT FALSE
+        IS_MIDI_EFFECT FALSE
+        EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+        COPY_PLUGIN_AFTER_BUILD ${INSTALL_AFTER_BUILD}
+        PLUGIN_MANUFACTURER_CODE WWrt
+        PLUGIN_CODE ${code}
+        FORMATS AU VST3 Standalone
+        PRODUCT_NAME "${product}"
+        AU_MAIN_TYPE ${au}
+        VST3_CATEGORIES ${vst}
+        ${input})
+
+    target_sources(${product} PRIVATE Source/${product}.cpp Source/Panel.cpp
+        ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Panel.cpp ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Processor.cpp)
+    target_include_directories(${product} PRIVATE Source ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
+    target_compile_definitions(${product} PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0 JUCE_STRICT_REFCOUNTEDPOINTER=1)
+    target_link_libraries(${product} PRIVATE juce::juce_audio_utils
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)
+
+    # No GUI runtime or audio hardware required for exercising the engines.
+    add_executable(${slug}_render tests/${slug}_render.cpp Source/${product}.cpp)
+    target_include_directories(${slug}_render PRIVATE Source ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
+    target_compile_options(${slug}_render PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME ${slug}_sound COMMAND ${slug}_render)
+endfunction()
