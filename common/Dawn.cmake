@@ -54,3 +54,20 @@ function(dawn_plugin product code kind)
     target_compile_options(${slug}_render PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME ${slug}_sound COMMAND ${slug}_render)
 endfunction()
+
+# A headless panel lab for one see-through effect, written against tests/GlassLab.h.
+# It builds <slug>_lab from the plugin's own engine, panel and tests/<slug>_lab.cpp,
+# and ctest runs it as <slug>_panel. Name any further sources after the product.
+function(dawn_glass_lab product)
+    string(TOLOWER "${product}" slug)
+    set(common ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
+    add_executable(${slug}_lab tests/${slug}_lab.cpp Source/${product}.cpp Source/Panel.cpp ${ARGN}
+        ${common}/Processor.cpp ${common}/Panel.cpp)
+    target_include_directories(${slug}_lab PRIVATE Source ${common} ${common}/tests ${common}/..)
+    target_compile_definitions(${slug}_lab PRIVATE DAWN_LAB=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+        JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0)
+    target_link_libraries(${slug}_lab PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+    add_test(NAME ${slug}_panel COMMAND ${slug}_lab)
+    set_tests_properties(${slug}_panel PROPERTIES FAIL_REGULAR_EXPRESSION
+        "JUCE Assertion failure;Leaked objects detected")
+endfunction()
