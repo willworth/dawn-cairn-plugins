@@ -78,5 +78,6 @@ package afterword Afterword "Afterword" afterword
 package patter Patter "Patter" patter
 package pressglass Pressglass "Pressglass" pressglass
 package roomglass Roomglass "Roomglass" roomglass
+package bandglass Bandglass "Bandglass" bandglass
 [ -f "$out/SHA256SUMS" ] || { echo "No plugin matched:$wanted" >&2; exit 1; }
 cat "$out/SHA256SUMS"

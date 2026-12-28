@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Glass.h"
+#include "Spectrum.h"
 
 namespace bandglass {
 
@@ -36,7 +37,7 @@ public:
         {"slope", "Slope", "How steeply the two cuts fall away for each octave.", Unit::choice, 0, 1, 1, "12 dB|24 dB"},
         {"lowShelf", "Low shelf", "Where the low shelf turns. Everything below is raised or lowered together.", Unit::freq, 30, 600, .5f},
         {"lowShelfGain", "Low shelf gain", "Raise or lower the bottom as a whole.", Unit::db, -18, 18},
-        {"lowFreq", "Low", "Centre of the low band. Mud and boxiness live around here.", Unit::freq, 40, 1200, .5f},
+        {"lowFreq", "Low", "Centre of the low band. Mud and boxiness live around here.", Unit::freq, 20, 1200, .5f},
         {"lowGain", "Low gain", "Boost or cut around the low band's centre.", Unit::db, -18, 18},
         {"lowQ", "Low Q", "How narrow the low band is. Small is wide and gentle, large is narrow and surgical.", Unit::number, .3f, 12, .45f},
         {"midFreq", "Mid", "Centre of the middle band. Honk, bite and the body of most instruments.", Unit::freq, 200, 6000, .5f},
@@ -132,13 +133,83 @@ public:
     void prepare(float sampleRate);
     void reset() noexcept;
     void update(const Settings&, dawn::Transport = {}) noexcept;
-    void event(dawn::Event) noexcept {}
+    void event(dawn::Event) noexcept;
     dawn::Frame process(dawn::Frame) noexcept;
     void publish() noexcept {}
 
 private:
-    dawn::Smoother<count> params;
-    float rate = 48000;
+    struct Stereo {
+        double l = 0, r = 0;
+        Stereo operator+(Stereo b) const noexcept { return {l+b.l,r+b.r}; }
+        Stereo operator-(Stereo b) const noexcept { return {l-b.l,r-b.r}; }
+        Stereo operator*(double k) const noexcept { return {l*k,r*k}; }
+        dawn::Frame frame() const noexcept { return {static_cast<float>(l),static_cast<float>(r)}; }
+    };
+    struct Section {
+        // State transition and output row of a trapezoidal state variable filter.
+        struct Matrix { double r, t, u, direct, bandpass, lowpass; };
+        Matrix m {}, step {};
+        Stereo band {}, low {};
+        Stereo tick(Stereo) noexcept;
+        void advance() noexcept;
+        void flush() noexcept;
+    };
+    struct Path {
+        using Factors = std::array<std::array<double,2>,3>;
+        std::array<Factors,2> priorPoles {}, priorZeros {};
+        std::array<Section, 6> filters {};
+        std::array<Section::Matrix, 6> end {};
+        Shape goal {}, current {};
+        double mix = 0, increment = 0;
+        int fading = 0, moving = 0;
+        size_t length = 0;
+        bool dirty = false;
+        void request(Shape, bool, int) noexcept;
+        void tune(Band, bool, double, int, double) noexcept;
+        Stereo run(Stereo) noexcept;
+    };
+    std::array<Path, bands> eq {};
+    std::array<Path, 5> audition {};
+    Path question;
+    Settings settings {};
+    bool initial = true;
+    int selecting = 0;
+    double rate = 48000, glide = 0;
+    int fade = 0, stride = 0, untilTune = 0;
+    struct Ramp {
+        double value = 0, goal = 0, step = 0;
+        int left = 0;
+        void set(double, int) noexcept;
+        double tick() noexcept;
+    };
+    std::array<Ramp, 8> monitor {};
+    Ramp noise, trim, automatic, engaged;
+    void checkFlat(int) noexcept;
+    dawn::Random random;
+    std::array<double, 10> noisePole {}, noiseZero {}, memory {};
+    double noiseGain = 0;
+    double pink() noexcept;
+
+    struct Weight {
+        struct Biquad {
+            double b0, b1, b2, a1, a2;
+            Stereo z1 {}, z2 {};
+            Stereo tick(Stereo) noexcept;
+        } shelf, cut;
+        double power(Stereo) noexcept;
+    };
+    std::array<Weight, 3> meter {};
+    using Energy = std::array<double, 3>;
+    std::array<Energy, 300> history {};
+    Energy bucket {}, total {}, moment {};
+    std::array<Energy, 30> blocks {};
+    size_t block = 0, available = 0;
+    size_t cursor = 0, filled = 0;
+    int interval = 0, elapsed = 0, active = 0;
+    double matching = 0, wanted = 0, matchStep = 0, slew = 0;
+    bool audible = false;
+    void measure(Stereo, Stereo, Stereo) noexcept;
+    Spectrum spectrum;
 };
 
 } // namespace bandglass
