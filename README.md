@@ -7,10 +7,10 @@ Free instruments and effects from [Dawn Cairn Studio](https://dawncairn.studio/p
 | [Skein](skein/) | An instrument. Bowed, struck and plucked strings, with twelve more ringing behind them. | [0.3.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/skein-v0.3.0) |
 | [Skein Resonator](skein/) | An effect. Play into it and a harp in your key rings behind you. | [0.3.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/skein-resonator-v0.3.0) |
 | [Footboard](footboard/) | An instrument. Boots, brushes, boxes and tins, kept in time by a swinging pendulum. | [0.2.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/footboard-v0.2.0) |
-| [Spool](spool/) | An effect. Four loops of tape that drift apart, print through onto each other and slowly wear out. | 0.1.0, not released yet |
-| [Tintype](tintype/) | An instrument. Turn the ring of a cup, a voice or a guitar harmonic into a keyboard. | 0.1.0, unreleased |
-| [Afterword](afterword/) | An effect. The end of a phrase answers backwards in the gap before you play again. | 0.1.0, unreleased |
-| [Patter](patter/) | An effect. Tap the rhythm first, try different metres afterwards and drag the result out as MIDI. | 0.1.0, unreleased |
+| [Spool](spool/) | An effect. Four loops of tape that drift apart, print through onto each other and slowly wear out. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/spool-v0.1.0) |
+| [Tintype](tintype/) | An instrument. Turn the ring of a cup, a voice or a guitar harmonic into a keyboard. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/tintype-v0.1.0) |
+| [Afterword](afterword/) | An effect. The end of a phrase answers backwards in the gap before you play again. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/afterword-v0.1.0) |
+| [Patter](patter/) | An effect. Tap the rhythm first, try different metres afterwards and drag the result out as MIDI. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/patter-v0.1.0) |
 
 These are early versions for Apple Silicon Macs on macOS 13 or later, as VST3, AU and standalone apps. There is no Windows or Intel build yet.
 
@@ -31,7 +31,7 @@ Add `-DINSTALL_AFTER_BUILD=ON` to copy the plugins into `~/Library/Audio/Plug-In
 
 Each plugin has its own releases, tagged with its name and version, such as `skein-v0.3.0`.
 
-## Hearing and testing the three new plugins
+## Hearing and testing Tintype, Afterword and Patter
 
 These commands run offline from the project root. They use the Release build above and leave the system plugin folders alone.
 
