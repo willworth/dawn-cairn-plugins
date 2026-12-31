@@ -7,13 +7,13 @@ Apple Silicon Mac (M1 or later), macOS 13 or later.
      ~/Library/Audio/Plug-Ins/Components   @NAME@.component   (Logic, GarageBand, LUNA)
    You only need the one your software uses.
    @NAME@.app runs on its own. Put it in Applications.
-3. This build is not notarised by Apple, so macOS will block it at first.
-   Open Terminal and paste the lines for whatever you installed. Each one
-   removes the "downloaded from the internet" mark from that file only.
+3. This build is signed locally and has no Apple notarisation. Your Mac
+   may ask you to confirm the developer. Check the source and compare
+   the ZIP's SHA-256 with the checksum on the download page.
+   See Apple's guide to opening apps and plug-ins on your Mac at
+   https://support.apple.com/en-gb/102445
 
-     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"@NAME@.vst3"
-     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"@NAME@.component"
-     xattr -dr com.apple.quarantine /Applications/"@NAME@.app"
+   If you see a warning about damage or malware, stop.
 
 4. Open your music software and rescan plugins.
 

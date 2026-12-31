@@ -1,7 +1,8 @@
 # One bundle identity per instrument. This helper never copies builds into a DAW
 # unless the existing, opt-in INSTALL_AFTER_BUILD flag is set.
-# A fourth argument of `audio` makes a plain insert effect that takes no MIDI.
+# The audio flag selects an insert with no MIDI. Pass through JUCE options such as ICON_BIG.
 function(dawn_plugin product code kind)
+    cmake_parse_arguments(PARSE_ARGV 3 plugin "audio" "" "")
     string(TOLOWER "${product}" slug)
     set(midi TRUE)
     if(kind STREQUAL "instrument")
@@ -14,7 +15,7 @@ function(dawn_plugin product code kind)
         set(vst Fx ${kind})
         set(input MICROPHONE_PERMISSION_ENABLED TRUE MICROPHONE_PERMISSION_TEXT
             "${product} uses the audio input you choose to process your instrument, voice or taps.")
-        if("${ARGN}" STREQUAL "audio")
+        if(plugin_audio)
             set(au kAudioUnitType_Effect)
             set(midi FALSE)
         endif()
@@ -37,7 +38,8 @@ function(dawn_plugin product code kind)
         PRODUCT_NAME "${product}"
         AU_MAIN_TYPE ${au}
         VST3_CATEGORIES ${vst}
-        ${input})
+        ${input}
+        ${plugin_UNPARSED_ARGUMENTS})
 
     target_sources(${product} PRIVATE Source/${product}.cpp Source/Panel.cpp
         ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Panel.cpp ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Processor.cpp)

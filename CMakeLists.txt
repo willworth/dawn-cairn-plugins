@@ -32,5 +32,6 @@ add_subdirectory(bandglass)
 add_subdirectory(spyglass)
 add_subdirectory(burnglass)
 add_subdirectory(sandglass)
+add_subdirectory(whittle)
 
 add_subdirectory(common/tests)

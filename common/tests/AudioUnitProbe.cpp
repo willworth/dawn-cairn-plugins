@@ -64,11 +64,10 @@ UInt32 code(CFDictionaryRef d, CFStringRef field) {
     return value;
 }
 
-void render(AudioComponent component, const std::string& product, double rate, UInt32 frames,
+void render(AudioComponent component, const std::string& product, bool synth, double rate, UInt32 frames,
             UInt32 inputs = 2, UInt32 outputs = 2) {
     AudioUnit unit = nullptr;
     check(AudioComponentInstanceNew(component, &unit), "instantiate");
-    const bool synth = product == "Tintype";
     const auto global = kAudioUnitScope_Global;
     AudioStreamBasicDescription fmt {};
     fmt.mSampleRate = rate;
@@ -150,11 +149,12 @@ void test(const std::filesystem::path& path) {
     require(factory != nullptr, "missing factory");
     auto* component = AudioComponentRegister(&desc, static_cast<CFStringRef>(item(d, CFSTR("name"))), 0x100, factory);
     require(component != nullptr, "process-local AU registration failed");
-    render(component, resolved.stem(), 44100, 64);
-    render(component, resolved.stem(), 48000, 257);
-    render(component, resolved.stem(), 96000, 1024);
-    render(component, resolved.stem(), 48000, 64, 1, 1);
-    if (resolved.stem() != "Tintype") render(component, resolved.stem(), 48000, 128, 1, 2);
+    const bool synth = desc.componentType == kAudioUnitType_MusicDevice;
+    render(component, resolved.stem(), synth, 44100, 64);
+    render(component, resolved.stem(), synth, 48000, 257);
+    render(component, resolved.stem(), synth, 96000, 1024);
+    render(component, resolved.stem(), synth, 48000, 64, 1, 1);
+    if (!synth) render(component, resolved.stem(), false, 48000, 128, 1, 2);
     // Keep the factory code mapped for the lifetime of the process registration.
     CFRelease(bundle);
 }

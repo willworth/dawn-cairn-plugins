@@ -1,6 +1,10 @@
-# Dawn Cairn plugins
+# Dawn Cairn Studio
 
-Free instruments and effects from [Dawn Cairn Studio](https://dawncairn.studio/plugins/). Listen to them there first.
+[Explore the tools online](https://dawncairn.studio/tools/) · [Guided practice](https://dawncairn.studio/practice/) · [Listen to the plug-ins](https://dawncairn.studio/plugins/)
+
+## Plug-ins
+
+Each download includes VST3, Audio Unit and standalone versions. Click a name to open its guide.
 
 | Plugin | What it is | Download |
 |---|---|---|
@@ -11,18 +15,19 @@ Free instruments and effects from [Dawn Cairn Studio](https://dawncairn.studio/p
 | [Tintype](tintype/) | An instrument. Turn the ring of a cup, a voice or a guitar harmonic into a keyboard. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/tintype-v0.1.0) |
 | [Afterword](afterword/) | An effect. The end of a phrase answers backwards in the gap before you play again. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/afterword-v0.1.0) |
 | [Patter](patter/) | An effect. Tap the rhythm first, try different metres afterwards and drag the result out as MIDI. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/patter-v0.1.0) |
-| [Pressglass](pressglass/) | An effect. A compressor you can see through, with ten listening exercises. | 0.1.0, unreleased |
-| [Roomglass](roomglass/) | An effect. A reverb built from a floorplan you can drag, with nine listening exercises. | 0.1.0, unreleased |
-| [Bandglass](bandglass/) | An effect. An equaliser you can see through, with eleven listening exercises and a blind frequency round. | 0.1.0, unreleased |
-| [Spyglass](spyglass/) | An effect for the master. A finished record beside your mix at matched loudness, a region at a time, with ten listening exercises. | 0.1.0, unreleased |
-| [Burnglass](burnglass/) | An effect. Saturation you can see through: four ways to bend a sound, with ten listening exercises. | 0.1.0, unreleased |
-| [Sandglass](sandglass/) | An effect. A de-esser you can see through, with nine listening exercises. | 0.1.0, unreleased |
-
-These are early versions for Apple Silicon Macs on macOS 13 or later, as VST3, AU and standalone apps. There is no Windows or Intel build yet.
+| [Pressglass](pressglass/) | An effect. A compressor you can see through, with ten listening exercises. | 0.1.0 |
+| [Roomglass](roomglass/) | An effect. A reverb built from a floorplan you can drag, with nine listening exercises. | 0.1.0 |
+| [Bandglass](bandglass/) | An effect. An equaliser you can see through, with eleven listening exercises and a blind frequency round. | 0.1.0 |
+| [Spyglass](spyglass/) | An effect for the master. A finished record beside your mix at matched loudness, a region at a time, with ten listening exercises. | 0.1.0 |
+| [Burnglass](burnglass/) | An effect. Saturation you can see through: four ways to bend a sound, with ten listening exercises. | 0.1.0 |
+| [Sandglass](sandglass/) | An effect. A de-esser you can see through, with nine listening exercises. | 0.1.0 |
+| [Whittle](whittle/) | A polyphonic subtractive synth with forty ear-training exercises in seven stages and a full Studio mode. | 0.2.0 |
 
 ## Installing
 
-Each download has a `Read me first.txt`. The builds aren't notarised by Apple, so macOS blocks them until you clear the download mark on the files you installed. The [plugin pages](https://dawncairn.studio/plugins/) show how.
+These are early releases for Apple silicon Macs running macOS 13 or later. Each ZIP has a **Read me first** guide. Install only the formats you use.
+
+The downloads are signed locally and have no Apple notarisation. Check the file against its SHA-256 on the release or [download page](https://dawncairn.studio/plugins/). If macOS cannot verify the developer, read [Apple’s first-launch guidance](https://support.apple.com/en-gb/102445). Stop if macOS reports damage or malware.
 
 ## Building
 

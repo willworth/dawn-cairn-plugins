@@ -398,7 +398,7 @@ void host(const File& file) {
     auto plugin = manager.createPluginInstance(*types.getFirst(), sr, block, reason);
     test(plugin != nullptr, "VST3 opened " + name + " " + reason.toStdString());
     if (!plugin) return;
-    const bool instrument = name == "Tintype";
+    const bool instrument = types.getFirst()->isInstrument;
     test(plugin->getTotalNumInputChannels() == (instrument ? 0 : 2) && plugin->getTotalNumOutputChannels() == 2, name + " bus layout");
     for (int rate : {44100, 48000, 96000}) {
         plugin->prepareToPlay(rate, block);

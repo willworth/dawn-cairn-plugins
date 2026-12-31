@@ -82,5 +82,6 @@ package bandglass Bandglass "Bandglass" bandglass
 package spyglass Spyglass "Spyglass" spyglass
 package burnglass Burnglass "Burnglass" burnglass
 package sandglass Sandglass "Sandglass" sandglass
+package whittle Whittle "Whittle" whittle
 [ -f "$out/SHA256SUMS" ] || { echo "No plugin matched:$wanted" >&2; exit 1; }
 cat "$out/SHA256SUMS"

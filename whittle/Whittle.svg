@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Whittle</title>
+  <defs>
+    <linearGradient id="linen" x1="25%" y1="0%" x2="65%" y2="100%">
+      <stop stop-color="#fffcef"/><stop offset="0.62" stop-color="#eee7d7"/><stop offset="1" stop-color="#d2c5ad"/>
+    </linearGradient>
+    <linearGradient id="walnut" x1="0%" y1="0%" x2="100%" y2="45%">
+      <stop stop-color="#4a2d21"/><stop offset="0.5" stop-color="#98633d"/><stop offset="1" stop-color="#482a20"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="20%" y1="0%" x2="35%" y2="100%">
+      <stop stop-color="#101715"/><stop offset="1" stop-color="#26322f"/>
+    </linearGradient>
+    <linearGradient id="knob" x1="20%" y1="0%" x2="68%" y2="100%">
+      <stop stop-color="#655e54"/><stop offset="0.42" stop-color="#423d37"/><stop offset="1" stop-color="#1b1916"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#ffffff" opacity="0"/>
+  <rect x="41" y="46" width="430" height="430" rx="98" fill="#291a15" opacity=".21"/>
+  <rect x="41" y="42" width="430" height="428" rx="98" fill="#a8967d"/>
+  <rect x="41" y="41" width="430" height="423" rx="98" fill="url(#linen)"/>
+  <path d="M41 204V139Q41 41 139 41H373Q471 41 471 139V204Z" fill="url(#walnut)"/>
+  <path d="M42 204H470" stroke="#38241d" stroke-width="4"/>
+  <path d="M42 207H470" stroke="#fff9e6" stroke-width="3"/>
+  <path d="M80 177V134Q80 78 136 78H376Q432 78 432 134V177Z" fill="#9d7250"/>
+  <path d="M80 173V130Q80 74 136 74H376Q432 74 432 130V173Z" fill="url(#glass)" stroke="#0d1311" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M90 128H421 M199 84V165 M313 84V165" fill="none" stroke="#556158" stroke-width="2"/>
+  <path d="M106 137L200 98V155L312 98V155L406 116" fill="none" stroke="#fb8153" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M172 425A119 119 0 1 1 340 425" fill="none" stroke="#b6a992" stroke-width="16" stroke-linecap="round"/>
+  <path d="M172 425A119 119 0 1 1 351 269" fill="none" stroke="#cb5029" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="256" cy="353" r="101" fill="#473420" opacity=".23"/>
+  <circle cx="256" cy="346" r="100" fill="#14120f"/>
+  <circle cx="256" cy="340" r="99" fill="url(#knob)"/>
+  <circle cx="256" cy="340" r="89" fill="none" stroke="#221f1c" stroke-width="10"/>
+  <circle cx="256" cy="340" r="82" fill="url(#knob)" stroke="#615a50" stroke-width="2"/>
+  <path d="M277 324L315 295" stroke="#fff9e7" stroke-width="14" stroke-linecap="round"/>
+  <g fill="#a59985">
+    <circle cx="91" cy="333" r="12"/><circle cx="421" cy="333" r="12"/>
+  </g>
+  <path d="M86 328L96 338M415 337L427 329" stroke="#524838" stroke-width="4" stroke-linecap="round"/>
+</svg>
