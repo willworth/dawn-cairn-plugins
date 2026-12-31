@@ -2,9 +2,17 @@
 
 [Explore the tools online](https://dawncairn.studio/tools/) · [Guided practice](https://dawncairn.studio/practice/) · [Listen to the plug-ins](https://dawncairn.studio/plugins/)
 
+## Studio for Mac
+
+**[Download the full Mac app](https://github.com/willworth/dawn-cairn-plugins/releases/download/studio-v0.3.1/studio-0.3.1-macos-arm64.zip)** · [Release notes and checksum](https://github.com/willworth/dawn-cairn-plugins/releases/tag/studio-v0.3.1)
+
+All 68 tools and 25 guided practice sessions work offline in one free app. No account or recording software needed. Unzip the download, read the first-launch guide and drag Dawn Cairn Studio to Applications. Requires an Apple silicon Mac and macOS 13 or later.
+
+This repository contains the plug-in sources and hosts the separate Studio download. Choose the app ZIP above for Studio. GitHub’s automatic source archives contain the plug-in project.
+
 ## Plug-ins
 
-Each download includes VST3, Audio Unit and standalone versions. Click a name to open its guide.
+Each download includes VST3, Audio Unit and standalone versions. Click a name for its guide or a version for the release with its Mac download.
 
 | Plugin | What it is | Download |
 |---|---|---|
@@ -15,13 +23,13 @@ Each download includes VST3, Audio Unit and standalone versions. Click a name to
 | [Tintype](tintype/) | An instrument. Turn the ring of a cup, a voice or a guitar harmonic into a keyboard. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/tintype-v0.1.0) |
 | [Afterword](afterword/) | An effect. The end of a phrase answers backwards in the gap before you play again. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/afterword-v0.1.0) |
 | [Patter](patter/) | An effect. Tap the rhythm first, try different metres afterwards and drag the result out as MIDI. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/patter-v0.1.0) |
-| [Pressglass](pressglass/) | An effect. A compressor you can see through, with ten listening exercises. | 0.1.0 |
-| [Roomglass](roomglass/) | An effect. A reverb built from a floorplan you can drag, with nine listening exercises. | 0.1.0 |
-| [Bandglass](bandglass/) | An effect. An equaliser you can see through, with eleven listening exercises and a blind frequency round. | 0.1.0 |
-| [Spyglass](spyglass/) | An effect for the master. A finished record beside your mix at matched loudness, a region at a time, with ten listening exercises. | 0.1.0 |
-| [Burnglass](burnglass/) | An effect. Saturation you can see through: four ways to bend a sound, with ten listening exercises. | 0.1.0 |
-| [Sandglass](sandglass/) | An effect. A de-esser you can see through, with nine listening exercises. | 0.1.0 |
-| [Whittle](whittle/) | A polyphonic subtractive synth with forty ear-training exercises in seven stages and a full Studio mode. | 0.2.0 |
+| [Pressglass](pressglass/) | An effect. A compressor you can see through, with ten listening exercises. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/pressglass-v0.1.0) |
+| [Roomglass](roomglass/) | An effect. A reverb built from a floorplan you can drag, with nine listening exercises. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/roomglass-v0.1.0) |
+| [Bandglass](bandglass/) | An effect. An equaliser you can see through, with eleven listening exercises and a blind frequency round. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/bandglass-v0.1.0) |
+| [Spyglass](spyglass/) | An effect for the master. A finished record beside your mix at matched loudness, a region at a time, with ten listening exercises. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/spyglass-v0.1.0) |
+| [Burnglass](burnglass/) | An effect. Saturation you can see through: four ways to bend a sound, with ten listening exercises. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/burnglass-v0.1.0) |
+| [Sandglass](sandglass/) | An effect. A de-esser you can see through, with nine listening exercises. | [0.1.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/sandglass-v0.1.0) |
+| [Whittle](whittle/) | A polyphonic subtractive synth with forty ear-training exercises in seven stages and a full Studio mode. | [0.2.0](https://github.com/willworth/dawn-cairn-plugins/releases/tag/whittle-v0.2.0) |
 
 ## Installing
 
